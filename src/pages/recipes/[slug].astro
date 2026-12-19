@@ -2,7 +2,6 @@
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { withBase } from '../../lib/paths';
 import { getAllRecipes, INGREDIENT_CATEGORIES } from '../../lib/recipes';
-import { DAYS_OF_WEEK } from '../../lib/storage';
 import type { Recipe } from '../../types/recipe';
 
 export async function getStaticPaths() {
@@ -57,19 +56,15 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
           ♡ Favorite
         </button>
 
-        <div class="planner-inline">
-          <select class="day-select js-day-select" aria-label="Select day for meal plan">
-            {DAYS_OF_WEEK.map((day) => <option value={day}>{day}</option>)}
-          </select>
-          <button
-            type="button"
-            class="btn btn-soft js-plan-add"
-            data-slug={recipe.slug}
-            data-label="+ Add to Meal Plan"
-          >
-            + Add to Meal Plan
-          </button>
-        </div>
+        <button
+          type="button"
+          class="btn btn-soft js-shopping-btn"
+          data-slug={recipe.slug}
+          data-label="+ Add to Shopping List"
+          aria-pressed="false"
+        >
+          + Add to Shopping List
+        </button>
 
         <button
           id="cook-mode-btn"

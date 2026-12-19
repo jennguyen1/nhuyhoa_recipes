@@ -1,21 +1,9 @@
-export const DAYS_OF_WEEK = [
-  'Mon',
-  'Tue',
-  'Wed',
-  'Thu',
-  'Fri',
-  'Sat',
-  'Sun',
-] as const;
-
-export type DayOfWeek = (typeof DAYS_OF_WEEK)[number];
-export type MealPlan = Record<DayOfWeek, string[]>;
 export type ThemeMode = 'light' | 'dark';
 
 const STORAGE_KEYS = {
   theme: 'nhuyhoa_theme',
   favorites: 'nhuyhoa_favorites',
-  mealPlan: 'nhuyhoa_meal_plan',
+  shoppingRecipes: 'nhuyhoa_shopping_recipes',
   shoppingChecked: 'nhuyhoa_shopping_checked',
 } as const;
 
@@ -79,58 +67,56 @@ export function toggleFavorite(slug: string): boolean {
   return active;
 }
 
-export function emptyMealPlan(): MealPlan {
-  return {
-    Mon: [],
-    Tue: [],
-    Wed: [],
-    Thu: [],
-    Fri: [],
-    Sat: [],
-    Sun: [],
-  };
+export function getShoppingRecipes(): string[] {
+  const data = readJson<unknown>(STORAGE_KEYS.shoppingRecipes, []);
+  return Array.isArray(data) ? data.filter((item): item is string => typeof item === 'string') : [];
 }
 
-export function getMealPlan(): MealPlan {
-  const stored = readJson<Partial<Record<DayOfWeek, unknown>>>(STORAGE_KEYS.mealPlan, {});
-  const plan = emptyMealPlan();
-  for (const day of DAYS_OF_WEEK) {
-    const list = stored[day];
-    if (Array.isArray(list)) {
-      plan[day] = list.filter((slug): slug is string => typeof slug === 'string');
-    }
-  }
-  return plan;
+export function isInShoppingList(slug: string): boolean {
+  return getShoppingRecipes().includes(slug);
 }
 
-export function addRecipeToDay(day: DayOfWeek, slug: string): MealPlan {
-  const plan = getMealPlan();
-  if (!plan[day].includes(slug)) {
-    plan[day] = [...plan[day], slug];
-    writeJson(STORAGE_KEYS.mealPlan, plan);
+export function addRecipeToShoppingList(slug: string): string[] {
+  const current = getShoppingRecipes();
+  if (!current.includes(slug)) {
+    const next = [...current, slug];
+    writeJson(STORAGE_KEYS.shoppingRecipes, next);
     notifyStateChange();
+    return next;
   }
-  return plan;
+  return current;
 }
 
-export function removeRecipeFromDay(day: DayOfWeek, slug: string): MealPlan {
-  const plan = getMealPlan();
-  plan[day] = plan[day].filter((item) => item !== slug);
-  writeJson(STORAGE_KEYS.mealPlan, plan);
+export function removeRecipeFromShoppingList(slug: string): string[] {
+  const next = getShoppingRecipes().filter((item) => item !== slug);
+  writeJson(STORAGE_KEYS.shoppingRecipes, next);
   notifyStateChange();
-  return plan;
+  return next;
 }
 
-export function clearMealPlan(): MealPlan {
-  const plan = emptyMealPlan();
-  writeJson(STORAGE_KEYS.mealPlan, plan);
+export function toggleShoppingRecipe(slug: string): boolean {
+  const current = new Set(getShoppingRecipes());
+  let active = false;
+  if (current.has(slug)) {
+    current.delete(slug);
+    active = false;
+  } else {
+    current.add(slug);
+    active = true;
+  }
+  writeJson(STORAGE_KEYS.shoppingRecipes, Array.from(current));
   notifyStateChange();
-  return plan;
+  return active;
 }
 
-export function getPlannedRecipeCount(): number {
-  const plan = getMealPlan();
-  return DAYS_OF_WEEK.reduce((sum, day) => sum + plan[day].length, 0);
+export function clearShoppingList(): string[] {
+  writeJson(STORAGE_KEYS.shoppingRecipes, []);
+  notifyStateChange();
+  return [];
+}
+
+export function getShoppingRecipeCount(): number {
+  return getShoppingRecipes().length;
 }
 
 export function getCheckedShoppingItems(): Record<string, boolean> {

@@ -2,7 +2,6 @@
 import type { Recipe } from '../types/recipe';
 import { withBase } from '../lib/paths';
 import { getSearchableText } from '../lib/recipes';
-import { DAYS_OF_WEEK } from '../lib/storage';
 
 interface Props {
   recipe: Recipe;
@@ -85,19 +84,15 @@ const totalIngredients =
         ♡ Favorite
       </button>
 
-      <div class="planner-inline">
-        <select class="day-select js-day-select" aria-label={`Select day for ${recipe.title}`}>
-          {DAYS_OF_WEEK.map((day) => <option value={day}>{day}</option>)}
-        </select>
-        <button
-          type="button"
-          class="btn btn-sm btn-soft js-plan-add"
-          data-slug={recipe.slug}
-          data-label="+ Plan"
-        >
-          + Plan
-        </button>
-      </div>
+      <button
+        type="button"
+        class="btn btn-sm btn-soft js-shopping-btn"
+        data-slug={recipe.slug}
+        data-label="+ Shopping List"
+        aria-pressed="false"
+      >
+        + Shopping List
+      </button>
     </div>
   </div>
 </article>

@@ -492,13 +492,13 @@ main {
   flex-wrap: wrap;
 }
 
-.planner-inline {
+.shopping-inline-actions {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
 }
 
-.day-select {
+.recipe-select {
   padding: 0.32rem 0.55rem;
   border-radius: 999px;
   border: 1px solid var(--border-strong);
@@ -716,14 +716,8 @@ body.cook-mode .gallery-section {
   color: var(--text-muted);
 }
 
-/* Planner Page */
-.planner-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 1rem;
-}
-
-.day-card {
+/* Favorites & Shopping List Page */
+.list-card {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -733,14 +727,14 @@ body.cook-mode .gallery-section {
   gap: 0.7rem;
 }
 
-.day-card h3 {
+.list-card h3 {
   font-size: 1.05rem;
   margin: 0;
   padding-bottom: 0.45rem;
   border-bottom: 1px solid var(--border);
 }
 
-.planned-list {
+.shopping-recipe-list {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -749,7 +743,7 @@ body.cook-mode .gallery-section {
   gap: 0.45rem;
 }
 
-.planned-item {
+.shopping-recipe-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
