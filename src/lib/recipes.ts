@@ -11,12 +11,43 @@ export const INGREDIENT_CATEGORIES: ReadonlyArray<{
   { key: 'other', label: 'Other' },
 ];
 
+function normalizeTag(value: string): string {
+  return value.trim().toLowerCase().replace(/\s+/g, '-');
+}
+
+/**
+ * Returns deduplicated, normalized tags with `meal_type` included as a tag.
+ */
+export function getRecipeTags(recipe: Pick<Recipe, 'tags' | 'meal_type'>): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+
+  for (const rawTag of recipe.tags) {
+    const tag = normalizeTag(rawTag);
+    if (tag && !seen.has(tag)) {
+      seen.add(tag);
+      result.push(tag);
+    }
+  }
+
+  const mealTag = normalizeTag(recipe.meal_type);
+  if (mealTag && !seen.has(mealTag)) {
+    seen.add(mealTag);
+    result.push(mealTag);
+  }
+
+  return result;
+}
+
 /**
  * Single data adapter for recipes.
  * Currently backed by mockRecipes; swap this implementation for MotherDuck later.
  */
 export async function getAllRecipes(): Promise<Recipe[]> {
-  return mockRecipes;
+  return mockRecipes.map((recipe) => ({
+    ...recipe,
+    tags: getRecipeTags(recipe),
+  }));
 }
 
 export async function getRecipeBySlug(slug: string): Promise<Recipe | undefined> {
