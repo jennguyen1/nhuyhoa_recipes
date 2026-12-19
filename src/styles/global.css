@@ -672,30 +672,6 @@ main {
 }
 
 /* Cook Mode */
-body.cook-mode {
-  --bg: #101712;
-  --bg-subtle: #18221b;
-  --surface: #1b261e;
-  --surface-hover: #243228;
-  --text: #f3f4ee;
-  --text-muted: #b0c2b4;
-  --accent: #74bf8f;
-  --accent-strong: #93d4aa;
-  --accent-soft: #213829;
-  --accent-fg: #101712;
-  --accent-warm: #e5b86d;
-  --border: #2f4034;
-  --border-strong: #435a4a;
-  background: var(--bg);
-  color: var(--text);
-}
-
-body.cook-mode .panel,
-body.cook-mode .recipe-header {
-  background: var(--surface);
-  border-color: var(--border-strong);
-}
-
 body.cook-mode .check-text {
   font-size: 1.22rem;
   line-height: 1.7;
