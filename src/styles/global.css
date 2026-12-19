@@ -1,20 +1,21 @@
-/* Cozy Botanical Palette & Design Tokens */
+/* Cozy Botanical Palette & Design Tokens (Pandan & Rice Paper) */
 :root {
-  --bg: #faf7f2;
-  --bg-subtle: #f2ece1;
-  --surface: #fffdf9;
-  --surface-hover: #f7f3ea;
-  --text: #2a3129;
-  --text-muted: #5e6a5b;
-  --accent: #4e6b52;
-  --accent-strong: #3b543e;
-  --accent-soft: #e6efe5;
-  --accent-warm: #b97d4b;
-  --border: #e4dccd;
-  --border-strong: #cfc4b0;
+  --bg: #faf8f1;
+  --bg-subtle: #f0ede0;
+  --surface: #fffef9;
+  --surface-hover: #f6f4ea;
+  --text: #222e24;
+  --text-muted: #556658;
+  --accent: #2f6b47;
+  --accent-strong: #225135;
+  --accent-soft: #dfeee3;
+  --accent-fg: #ffffff;
+  --accent-warm: #c58b3b;
+  --border: #e2decb;
+  --border-strong: #cbc4ab;
   --danger: #a64b42;
-  --shadow-sm: 0 2px 8px rgba(42, 49, 41, 0.05);
-  --shadow-md: 0 8px 24px rgba(42, 49, 41, 0.08);
+  --shadow-sm: 0 2px 8px rgba(34, 46, 36, 0.05);
+  --shadow-md: 0 8px 24px rgba(34, 46, 36, 0.08);
   --radius-sm: 8px;
   --radius-md: 14px;
   --radius-lg: 20px;
@@ -23,18 +24,19 @@
 }
 
 [data-theme='dark'] {
-  --bg: #171c17;
-  --bg-subtle: #1f261f;
-  --surface: #222922;
-  --surface-hover: #2a322a;
-  --text: #ede8df;
-  --text-muted: #a6b2a3;
-  --accent: #85a987;
-  --accent-strong: #9fc0a1;
-  --accent-soft: #2b382c;
-  --accent-warm: #d49a68;
-  --border: #323c32;
-  --border-strong: #465346;
+  --bg: #121a14;
+  --bg-subtle: #1a241c;
+  --surface: #1e2a21;
+  --surface-hover: #26352a;
+  --text: #eef0e8;
+  --text-muted: #9eb0a2;
+  --accent: #68b384;
+  --accent-strong: #87c99f;
+  --accent-soft: #213829;
+  --accent-fg: #121a14;
+  --accent-warm: #dfb064;
+  --border: #2c3b30;
+  --border-strong: #3e5243;
   --danger: #d97b72;
   --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.25);
   --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.35);
@@ -58,8 +60,8 @@ body {
   flex-direction: column;
   background-color: var(--bg);
   background-image:
-    radial-gradient(circle at 8% 12%, rgba(124, 146, 120, 0.08), transparent 28%),
-    radial-gradient(circle at 92% 88%, rgba(185, 125, 75, 0.06), transparent 32%);
+    radial-gradient(circle at 8% 12%, rgba(47, 107, 71, 0.08), transparent 28%),
+    radial-gradient(circle at 92% 88%, rgba(197, 139, 59, 0.07), transparent 32%);
   color: var(--text);
   font-family: var(--font-sans);
   line-height: 1.6;
@@ -179,7 +181,7 @@ main {
   padding: 0 0.35rem;
   border-radius: 999px;
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-fg);
   font-size: 0.75rem;
   font-weight: 600;
 }
@@ -217,13 +219,13 @@ main {
 .btn-primary {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--accent-fg);
 }
 
 .btn-primary:hover {
   background: var(--accent-strong);
   border-color: var(--accent-strong);
-  color: #fff;
+  color: var(--accent-fg);
 }
 
 .btn-soft {
@@ -249,7 +251,7 @@ main {
 .btn[aria-pressed='true'] {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--accent-fg);
 }
 
 /* Tags & Pills */
@@ -273,7 +275,7 @@ main {
 .tag-pill[aria-pressed='true'] {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--accent-fg);
 }
 
 /* Hero & Search Bar */
@@ -465,16 +467,6 @@ main {
   color: var(--accent);
 }
 
-.card-desc {
-  margin: 0;
-  font-size: 0.9rem;
-  color: var(--text-muted);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
 .card-meta {
   display: flex;
   flex-wrap: wrap;
@@ -500,13 +492,13 @@ main {
   flex-wrap: wrap;
 }
 
-.planner-inline {
+.shopping-inline-actions {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
 }
 
-.day-select {
+.recipe-select {
   padding: 0.32rem 0.55rem;
   border-radius: 999px;
   border: 1px solid var(--border-strong);
@@ -679,26 +671,7 @@ main {
   flex-shrink: 0;
 }
 
-.recipe-notes {
-  margin-top: 1.5rem;
-  padding: 1rem 1.25rem;
-  border-radius: var(--radius-sm);
-  background: var(--bg-subtle);
-  border-left: 3px solid var(--accent-warm);
-}
-
 /* Cook Mode */
-body.cook-mode {
-  background: #141914;
-  color: #f6f3ea;
-}
-
-body.cook-mode .panel,
-body.cook-mode .recipe-header {
-  background: #1c231c;
-  border-color: #3c4a3c;
-}
-
 body.cook-mode .check-text {
   font-size: 1.22rem;
   line-height: 1.7;
@@ -719,14 +692,8 @@ body.cook-mode .gallery-section {
   color: var(--text-muted);
 }
 
-/* Planner Page */
-.planner-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 1rem;
-}
-
-.day-card {
+/* Favorites & Shopping List Page */
+.list-card {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -736,14 +703,14 @@ body.cook-mode .gallery-section {
   gap: 0.7rem;
 }
 
-.day-card h3 {
+.list-card h3 {
   font-size: 1.05rem;
   margin: 0;
   padding-bottom: 0.45rem;
   border-bottom: 1px solid var(--border);
 }
 
-.planned-list {
+.shopping-recipe-list {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -752,7 +719,7 @@ body.cook-mode .gallery-section {
   gap: 0.45rem;
 }
 
-.planned-item {
+.shopping-recipe-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
