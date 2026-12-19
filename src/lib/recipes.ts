@@ -17,38 +17,18 @@ function normalizeTag(value: string): string {
 }
 
 /**
- * Returns deduplicated, normalized tags with `meal_type` placed first.
- */
-export function getRecipeTags(recipe: Pick<Recipe, 'tags' | 'meal_type'>): string[] {
-  const seen = new Set<string>();
-  const result: string[] = [];
-
-  const mealTag = normalizeTag(recipe.meal_type);
-  if (mealTag) {
-    seen.add(mealTag);
-    result.push(mealTag);
-  }
-
-  for (const rawTag of recipe.tags) {
-    const tag = normalizeTag(rawTag);
-    if (tag && !seen.has(tag)) {
-      seen.add(tag);
-      result.push(tag);
-    }
-  }
-
-  return result;
-}
-
-/**
  * Single data adapter for recipes.
  * Currently backed by mockRecipes; swap this implementation for MotherDuck later.
  */
 export async function getAllRecipes(): Promise<Recipe[]> {
-  return mockRecipes.map((recipe) => ({
-    ...recipe,
-    tags: getRecipeTags(recipe),
-  }));
+  return mockRecipes.map((recipe) => {
+    const mealTag = normalizeTag(recipe.meal_type);
+    const normalizedTags = recipe.tags.map(normalizeTag).filter(Boolean);
+    return {
+      ...recipe,
+      tags: mealTag ? [mealTag, ...normalizedTags] : normalizedTags,
+    };
+  });
 }
 
 export async function getRecipeBySlug(slug: string): Promise<Recipe | undefined> {

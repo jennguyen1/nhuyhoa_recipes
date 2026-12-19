@@ -1,7 +1,7 @@
 ---
 import type { Recipe } from '../types/recipe';
 import { withBase } from '../lib/paths';
-import { getRecipeTags, getSearchableText } from '../lib/recipes';
+import { getSearchableText } from '../lib/recipes';
 
 interface Props {
   recipe: Recipe;
@@ -10,14 +10,13 @@ interface Props {
 const { recipe } = Astro.props;
 const recipeUrl = withBase(`/recipes/${recipe.slug}`);
 const coverImage = recipe.images[0] ? withBase(recipe.images[0]) : null;
-const tags = getRecipeTags(recipe);
 ---
 
 <article
   class="recipe-card"
   data-slug={recipe.slug}
   data-search={getSearchableText(recipe)}
-  data-tags={tags.join(',')}
+  data-tags={recipe.tags.join(',')}
 >
   <a href={recipeUrl} class="card-media" aria-label={`View ${recipe.title}`}>
     {
@@ -51,7 +50,7 @@ const tags = getRecipeTags(recipe);
 
     <div class="card-tags">
       {
-        tags.map((tag) => (
+        recipe.tags.map((tag) => (
           <a href={withBase(`/tags/${tag}`)} class="tag-pill">
             #{tag}
           </a>
