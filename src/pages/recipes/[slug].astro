@@ -24,7 +24,7 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
 ---
 
 <BaseLayout title={`${recipe.title} | nhuyhoa recipes`} activeNav="recipes">
-  <p class="no-print" style="margin-bottom: 1rem;">
+  <p style="margin-bottom: 1rem;">
     <a href={withBase('/')}>&larr; Back to all recipes</a>
   </p>
 
@@ -42,11 +42,7 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
         }
       </div>
 
-      <div class="recipe-meta-row">
-        <span><strong>Meal Type:</strong> {recipe.meal_type}</span>
-      </div>
-
-      <div class="recipe-toolbar no-print">
+      <div class="recipe-toolbar">
         <button
           type="button"
           class="btn js-favorite-btn"
@@ -73,10 +69,6 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
           aria-pressed="false"
         >
           Cook Mode
-        </button>
-
-        <button id="print-recipe-btn" type="button" class="btn">
-          Print
         </button>
 
         {
@@ -164,7 +156,6 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
 
   <script>
     const cookBtn = document.getElementById('cook-mode-btn');
-    const printBtn = document.getElementById('print-recipe-btn');
     const wakeStatus = document.getElementById('wake-lock-status');
     const activeImg = document.getElementById('gallery-active-img') as HTMLImageElement | null;
     const thumbButtons = Array.from(
@@ -228,10 +219,6 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
       if (cookModeEnabled && document.visibilityState === 'visible') {
         void requestWakeLock();
       }
-    });
-
-    printBtn?.addEventListener('click', () => {
-      window.print();
     });
 
     for (const thumb of thumbButtons) {

@@ -1,9 +1,9 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { withBase } from '../../lib/paths';
-import { getAllTags } from '../../lib/recipes';
+import { getGroupedTags } from '../../lib/recipes';
 
-const tags = await getAllTags();
+const { mealTags, otherTags } = await getGroupedTags();
 ---
 
 <BaseLayout title="Tags | nhuyhoa recipes" activeNav="tags">
@@ -14,15 +14,36 @@ const tags = await getAllTags();
   </section>
 
   <section class="panel">
-    <div class="filter-pills">
-      {
-        tags.map(({ tag, count }) => (
-          <a href={withBase(`/tags/${tag}`)} class="tag-pill" style="padding: 0.5rem 1rem; font-size: 0.95rem;">
-            <span>#{tag}</span>
-            <strong>{count}</strong>
-          </a>
-        ))
-      }
-    </div>
+    {
+      mealTags.length > 0 && (
+        <div class="tag-archive-section">
+          <h2 class="tag-archive-heading">Meal Types</h2>
+          <div class="filter-pills">
+            {mealTags.map(({ tag, count }) => (
+              <a href={withBase(`/tags/${tag}`)} class="tag-pill tag-pill-lg">
+                <span>#{tag}</span>
+                <strong>{count}</strong>
+              </a>
+            ))}
+          </div>
+        </div>
+      )
+    }
+
+    {
+      otherTags.length > 0 && (
+        <div class="tag-archive-section">
+          <h2 class="tag-archive-heading">Tags</h2>
+          <div class="filter-pills">
+            {otherTags.map(({ tag, count }) => (
+              <a href={withBase(`/tags/${tag}`)} class="tag-pill tag-pill-lg">
+                <span>#{tag}</span>
+                <strong>{count}</strong>
+              </a>
+            ))}
+          </div>
+        </div>
+      )
+    }
   </section>
 </BaseLayout>

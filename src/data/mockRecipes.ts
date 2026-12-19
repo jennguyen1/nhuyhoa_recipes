@@ -6,7 +6,7 @@ export const mockRecipes: Recipe[] = [
     title: 'Thịt Kho Tàu (Caramelized Pork Belly & Eggs)',
     meal_type: 'Dinner',
     youtube: 'https://www.youtube.com/results?search_query=thit+kho+tau',
-    tags: ['vietnamese', 'comfort', 'braised', 'dinner', 'meal-prep'],
+    tags: ['vietnamese', 'comfort', 'braised', 'meal-prep'],
     images: ['/images/thit-kho.svg'],
     ingredients: {
       meat: ['Pork belly'],
@@ -33,7 +33,7 @@ export const mockRecipes: Recipe[] = [
     slug: 'goi-cuon',
     title: 'Gỏi Cuốn (Fresh Herb & Shrimp Spring Rolls)',
     meal_type: 'Appetizer',
-    tags: ['vietnamese', 'fresh', 'no-cook-friendly', 'appetizer', 'summer'],
+    tags: ['vietnamese', 'fresh', 'no-cook-friendly', 'summer'],
     images: [
       '/images/goi-cuon-1.svg',
       '/images/goi-cuon-2.svg',
@@ -70,7 +70,7 @@ export const mockRecipes: Recipe[] = [
     slug: 'canh-chua-ca',
     title: 'Canh Chua Cá (Sweet & Sour Tamarind Fish Soup)',
     meal_type: 'Dinner',
-    tags: ['vietnamese', 'soup', 'comfort', 'dinner', 'light'],
+    tags: ['vietnamese', 'soup', 'comfort', 'light'],
     images: [],
     ingredients: {
       meat: ['Catfish or cod fillets'],
@@ -98,7 +98,7 @@ export const mockRecipes: Recipe[] = [
     title: 'Quick Weeknight Phở Bò',
     meal_type: 'Dinner',
     youtube: 'https://www.youtube.com/results?search_query=pho+bo',
-    tags: ['vietnamese', 'soup', 'noodles', 'comfort', 'dinner'],
+    tags: ['vietnamese', 'soup', 'noodles', 'comfort'],
     images: ['/images/pho-bo-1.svg', '/images/pho-bo-2.svg'],
     ingredients: {
       meat: ['Thinly sliced ribeye or sirloin', 'Beef meatballs (bò viên)'],
@@ -132,7 +132,7 @@ export const mockRecipes: Recipe[] = [
     slug: 'che-xoai-cot-dua',
     title: 'Mango Sticky Rice Parfait (Chè Xoài Cốt Dừa)',
     meal_type: 'Dessert',
-    tags: ['dessert', 'sweet', 'vegetarian', 'gluten-free', 'summer'],
+    tags: ['sweet', 'vegetarian', 'gluten-free', 'summer'],
     images: ['/images/che-xoai.svg'],
     ingredients: {
       meat: [],
@@ -157,7 +157,7 @@ export const mockRecipes: Recipe[] = [
     slug: 'ca-hoi-sot-bo-chanh',
     title: 'Herb-Seared Salmon with Citrus Avocado Salsa',
     meal_type: 'Dinner',
-    tags: ['quick', 'dinner', 'healthy', 'gluten-free'],
+    tags: ['quick', 'healthy', 'gluten-free'],
     images: [],
     ingredients: {
       meat: ['Skin-on salmon fillets'],

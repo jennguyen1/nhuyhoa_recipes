@@ -10,7 +10,7 @@ interface Props {
 
 const {
   title = 'nhuyhoa recipes',
-  description = 'Cozy botanical kitchen notebook for family recipes, tags, favorites, and shopping lists.',
+  description = 'Family recipes, tags, favorites, and shopping lists.',
   activeNav = 'recipes',
 } = Astro.props;
 ---
@@ -44,16 +44,14 @@ const {
     <header class="site-header">
       <div class="container header-inner">
         <a href={withBase('/')} class="brand">
-          <svg width="26" height="26" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-            <rect width="64" height="64" rx="16" fill="currentColor" opacity="0.12" />
-            <path d="M46 18C32 18 22 25 20 39c11-2 20-9 26-21Z" fill="currentColor" />
-            <path
-              d="M20 46c3-9 9-16 19-22"
-              stroke="var(--bg)"
-              stroke-width="2.5"
-              stroke-linecap="round"
-            />
-          </svg>
+          <img
+            src={withBase('/favicon.svg')}
+            width="28"
+            height="28"
+            alt=""
+            class="brand-icon"
+            aria-hidden="true"
+          />
           <span>nhuyhoa recipes</span>
         </a>
 
@@ -97,7 +95,7 @@ const {
 
     <footer class="site-footer">
       <div class="container">
-        <span>nhuyhoa recipes &bull; A cozy botanical kitchen notebook</span>
+        <span>nhuyhoa recipes</span>
       </div>
     </footer>
 

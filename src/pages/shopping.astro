@@ -16,7 +16,7 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
 ---
 
 <BaseLayout title="Favorites & Shopping List | nhuyhoa recipes" activeNav="shopping">
-  <section class="hero no-print">
+  <section class="hero">
     <span class="hero-eyebrow">Kitchen Organization</span>
     <h1>Favorites &amp; Shopping List</h1>
     <p>
@@ -25,7 +25,7 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
     </p>
   </section>
 
-  <section class="panel no-print" style="margin-bottom: 1.75rem;" aria-label="Saved favorites">
+  <section class="panel" style="margin-bottom: 1.75rem;" aria-label="Saved favorites">
     <div style="display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem;">
       <h2 style="margin: 0;">Saved Favorites</h2>
       <a href={withBase('/')} class="btn btn-sm btn-soft">Browse Recipes</a>
@@ -36,7 +36,7 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
   <section class="panel" style="margin-bottom: 1.75rem;" aria-label="Recipes in shopping list">
     <div style="display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem;">
       <h2 style="margin: 0;">Recipes in List</h2>
-      <div class="no-print" style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+      <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
         <select
           id="shopping-add-select"
           class="recipe-select"
@@ -59,17 +59,25 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
     <div style="display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem;">
       <div>
         <h2 style="margin: 0;">Shopping List</h2>
-        <p class="no-print" style="margin: 0.25rem 0 0; color: var(--text-muted); font-size: 0.9rem;">
+        <p style="margin: 0.25rem 0 0; color: var(--text-muted); font-size: 0.9rem;">
           Aggregated from your selected recipes and grouped into Meat, Veggie, Fruit, and Other.
         </p>
       </div>
-      <div class="no-print" style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+      <div class="shopping-export-controls">
+        <label class="shopping-export-toggle">
+          <input id="export-unchecked-only" type="checkbox" checked />
+          <span>Export unchecked only</span>
+        </label>
+        <button id="copy-notes-btn" type="button" class="btn btn-sm btn-soft">
+          Copy for Notes
+        </button>
+        <button id="share-notes-btn" type="button" class="btn btn-sm btn-soft" hidden>
+          Share
+        </button>
         <button id="reset-shopping-btn" type="button" class="btn btn-sm">
           Uncheck All
         </button>
-        <button id="print-shopping-btn" type="button" class="btn btn-sm btn-soft">
-          Print List
-        </button>
+        <span id="shopping-export-status" class="wake-lock-status" aria-live="polite"></span>
       </div>
     </div>
 
@@ -118,7 +126,133 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
     const addSelect = document.getElementById('shopping-add-select') as HTMLSelectElement | null;
     const clearShoppingBtn = document.getElementById('clear-shopping-btn');
     const resetShoppingBtn = document.getElementById('reset-shopping-btn');
-    const printShoppingBtn = document.getElementById('print-shopping-btn');
+    const exportUncheckedEl = document.getElementById(
+      'export-unchecked-only'
+    ) as HTMLInputElement | null;
+    const copyNotesBtn = document.getElementById('copy-notes-btn') as HTMLButtonElement | null;
+    const shareNotesBtn = document.getElementById('share-notes-btn') as HTMLButtonElement | null;
+    const exportStatusEl = document.getElementById('shopping-export-status');
+
+    interface AggregatedItem {
+      itemKey: string;
+      name: string;
+      details: string[];
+      checked: boolean;
+    }
+
+    interface GroupedCategory {
+      key: IngredientCategory;
+      label: string;
+      items: AggregatedItem[];
+    }
+
+    let statusTimer: number | undefined;
+
+    function showExportStatus(message: string) {
+      const statusEl = exportStatusEl;
+      if (!statusEl) return;
+      statusEl.textContent = message;
+      if (statusTimer !== undefined) {
+        window.clearTimeout(statusTimer);
+      }
+      statusTimer = window.setTimeout(() => {
+        if (statusEl.textContent === message) {
+          statusEl.textContent = '';
+        }
+      }, 2600);
+    }
+
+    function getGroupedShoppingItems(): GroupedCategory[] {
+      const selectedSlugs = getShoppingRecipes().filter((slug) => recipeBySlug.has(slug));
+      if (selectedSlugs.length === 0) return [];
+
+      const checkedMap = getCheckedShoppingItems();
+      const groups: GroupedCategory[] = [];
+
+      for (const { key, label } of categories) {
+        const aggregated = new Map<string, { name: string; details: string[] }>();
+
+        for (const slug of selectedSlugs) {
+          const recipe = recipeBySlug.get(slug);
+          if (!recipe) continue;
+
+          for (const item of recipe.ingredients[key]) {
+            const normName = item.trim().toLowerCase();
+            const entry = aggregated.get(normName) ?? {
+              name: item,
+              details: [],
+            };
+            if (recipe.title) {
+              entry.details.push(recipe.title);
+            }
+            aggregated.set(normName, entry);
+          }
+        }
+
+        if (aggregated.size === 0) continue;
+
+        const items: AggregatedItem[] = Array.from(aggregated.entries()).map(
+          ([normName, entry]) => {
+            const itemKey = `${key}:${normName}`;
+            return {
+              itemKey,
+              name: entry.name,
+              details: entry.details,
+              checked: Boolean(checkedMap[itemKey]),
+            };
+          }
+        );
+
+        groups.push({ key, label, items });
+      }
+
+      return groups;
+    }
+
+    function buildNotesExportText(): string {
+      const onlyUnchecked = exportUncheckedEl?.checked ?? true;
+      const groups = getGroupedShoppingItems();
+      const sections: string[] = [];
+
+      for (const group of groups) {
+        const items = onlyUnchecked
+          ? group.items.filter((item) => !item.checked)
+          : group.items;
+        if (items.length === 0) continue;
+
+        sections.push(`${group.label.toUpperCase()}\n${items.map((i) => i.name).join('\n')}`);
+      }
+
+      return sections.join('\n\n');
+    }
+
+    function updateExportButtons() {
+      const hasExportableItems = buildNotesExportText().length > 0;
+      if (copyNotesBtn) copyNotesBtn.disabled = !hasExportableItems;
+      if (shareNotesBtn) shareNotesBtn.disabled = !hasExportableItems;
+    }
+
+    async function copyText(text: string): Promise<boolean> {
+      if (navigator.clipboard?.writeText) {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch {
+          // Fallback below when clipboard API is blocked
+        }
+      }
+
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(textarea);
+      return ok;
+    }
 
     function createEl<K extends keyof HTMLElementTagNameMap>(
       tag: K,
@@ -215,7 +349,7 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
         link.href = recipe.url;
         link.style.fontWeight = '600';
 
-        const removeBtn = createEl('button', 'btn btn-sm no-print', '×');
+        const removeBtn = createEl('button', 'btn btn-sm', '×');
         removeBtn.type = 'button';
         removeBtn.setAttribute('aria-label', `Remove ${recipe.title} from shopping list`);
         removeBtn.addEventListener('click', () => {
@@ -234,72 +368,46 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
       if (!shoppingContainer) return;
       shoppingContainer.innerHTML = '';
 
-      const selectedSlugs = getShoppingRecipes().filter((slug) => recipeBySlug.has(slug));
+      const groups = getGroupedShoppingItems();
 
-      if (selectedSlugs.length === 0) {
+      if (groups.length === 0) {
         const empty = createEl(
           'div',
           'empty-state',
           'Add recipes above or from any recipe card to generate your categorized shopping list.'
         );
         shoppingContainer.appendChild(empty);
+        updateExportButtons();
         return;
       }
 
-      const checkedMap = getCheckedShoppingItems();
       const grid = createEl('div', 'shopping-grid');
 
-      for (const { key, label } of categories) {
-        const aggregated = new Map<
-          string,
-          { name: string; details: string[]; count: number }
-        >();
-
-        for (const slug of selectedSlugs) {
-          const recipe = recipeBySlug.get(slug);
-          if (!recipe) continue;
-
-          for (const item of recipe.ingredients[key]) {
-            const normName = item.trim().toLowerCase();
-            const entry = aggregated.get(normName) ?? {
-              name: item,
-              details: [],
-              count: 0,
-            };
-            entry.count += 1;
-            if (recipe.title) {
-              entry.details.push(recipe.title);
-            }
-            aggregated.set(normName, entry);
-          }
-        }
-
-        if (aggregated.size === 0) continue;
-
+      for (const group of groups) {
         const block = createEl('div', 'list-card');
-        const heading = createEl('div', 'category-heading', label);
+        const heading = createEl('div', 'category-heading', group.label);
         const list = createEl('ul', 'check-list');
 
-        for (const [normName, entry] of aggregated.entries()) {
-          const itemKey = `${key}:${normName}`;
+        for (const item of group.items) {
           const li = createEl('li');
           const checkLabel = createEl('label', 'check-item');
           const checkbox = createEl('input');
           checkbox.type = 'checkbox';
-          checkbox.checked = Boolean(checkedMap[itemKey]);
+          checkbox.checked = item.checked;
           if (checkbox.checked) checkLabel.classList.add('is-checked');
 
           checkbox.addEventListener('change', () => {
-            setShoppingItemChecked(itemKey, checkbox.checked);
+            setShoppingItemChecked(item.itemKey, checkbox.checked);
             checkLabel.classList.toggle('is-checked', checkbox.checked);
+            updateExportButtons();
           });
 
           const textWrap = createEl('span', 'check-text');
-          const titleSpan = createEl('strong', undefined, entry.name);
+          const titleSpan = createEl('strong', undefined, item.name);
           textWrap.appendChild(titleSpan);
 
-          if (entry.details.length > 0) {
-            const sub = createEl('div', undefined, entry.details.join(' | '));
+          if (item.details.length > 0) {
+            const sub = createEl('div', undefined, item.details.join(' | '));
             sub.style.fontSize = '0.8rem';
             sub.style.color = 'var(--text-muted)';
             textWrap.appendChild(sub);
@@ -315,6 +423,7 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
       }
 
       shoppingContainer.appendChild(grid);
+      updateExportButtons();
     }
 
     function renderAll() {
@@ -342,9 +451,38 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
       renderShoppingList();
     });
 
-    printShoppingBtn?.addEventListener('click', () => {
-      window.print();
+    exportUncheckedEl?.addEventListener('change', updateExportButtons);
+
+    copyNotesBtn?.addEventListener('click', async () => {
+      const text = buildNotesExportText();
+      if (!text) {
+        showExportStatus('No items to copy.');
+        return;
+      }
+      const ok = await copyText(text);
+      showExportStatus(ok ? 'Copied for Apple Notes!' : 'Could not copy automatically.');
     });
+
+    if (shareNotesBtn && typeof navigator.share === 'function') {
+      shareNotesBtn.hidden = false;
+      shareNotesBtn.addEventListener('click', async () => {
+        const text = buildNotesExportText();
+        if (!text) {
+          showExportStatus('No items to share.');
+          return;
+        }
+        try {
+          await navigator.share?.({
+            title: 'Shopping List',
+            text,
+          });
+          showExportStatus('Shared!');
+        } catch (err) {
+          if (err instanceof DOMException && err.name === 'AbortError') return;
+          showExportStatus('Could not open share sheet.');
+        }
+      });
+    }
 
     window.addEventListener('nhuyhoa:state-change', renderAll);
     window.addEventListener('storage', renderAll);

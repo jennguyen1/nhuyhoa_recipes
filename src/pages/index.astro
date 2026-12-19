@@ -1,15 +1,14 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import RecipeCard from '../components/RecipeCard.astro';
-import { getAllRecipes, getAllTags } from '../lib/recipes';
+import { getAllRecipes, getGroupedTags } from '../lib/recipes';
 
 const recipes = await getAllRecipes();
-const allTags = await getAllTags();
+const { mealTags, otherTags } = await getGroupedTags();
 ---
 
 <BaseLayout title="nhuyhoa recipes" activeNav="recipes">
   <section class="hero">
-    <span class="hero-eyebrow">Cozy Botanical Kitchen Notebook</span>
     <h1>Warm, everyday recipes collected in one place</h1>
     <p>
       Search by dish name, tag, or ingredient—save favorites, cook hands-free, and add recipes
@@ -35,28 +34,55 @@ const allTags = await getAllTags();
           id="recipe-search"
           type="search"
           class="search-input"
-          placeholder="Search recipes, tags, or ingredients (e.g. pork belly, mango, soup)..."
+          placeholder='Search recipes, tags, or ingredients (e.g. pho, pork egg, "rice paper")...'
           aria-label="Search recipes"
         />
       </div>
 
       <div class="filter-row">
-        <div class="filter-pills" id="tag-filters" role="group" aria-label="Filter by tag">
+        <div class="filter-groups" id="tag-filters">
           {
-            allTags.map(({ tag, count }) => (
-              <button
-                type="button"
-                class="tag-pill js-filter-tag"
-                data-tag={tag}
-                aria-pressed="false"
-              >
-                #{tag} ({count})
-              </button>
-            ))
+            mealTags.length > 0 && (
+              <div class="filter-group">
+                <span class="filter-label">Meal</span>
+                <div class="filter-pills" role="group" aria-label="Filter by meal type">
+                  {mealTags.map(({ tag, count }) => (
+                    <button
+                      type="button"
+                      class="tag-pill js-filter-tag"
+                      data-tag={tag}
+                      aria-pressed="false"
+                    >
+                      #{tag} ({count})
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )
+          }
+
+          {
+            otherTags.length > 0 && (
+              <div class="filter-group">
+                <span class="filter-label">Tags</span>
+                <div class="filter-pills" role="group" aria-label="Filter by tag">
+                  {otherTags.map(({ tag, count }) => (
+                    <button
+                      type="button"
+                      class="tag-pill js-filter-tag"
+                      data-tag={tag}
+                      aria-pressed="false"
+                    >
+                      #{tag} ({count})
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )
           }
         </div>
 
-        <div style="display: flex; align-items: center; gap: 0.75rem;">
+        <div class="filter-status">
           <span id="recipe-count" class="card-meta">
             Showing {recipes.length} of {recipes.length} recipes
           </span>
@@ -82,6 +108,8 @@ const allTags = await getAllTags();
   </section>
 
   <script>
+    import { matchesSearchQuery } from '../lib/search';
+
     const searchInput = document.getElementById('recipe-search') as HTMLInputElement | null;
     const filterButtons = Array.from(
       document.querySelectorAll<HTMLButtonElement>('.js-filter-tag')
@@ -95,14 +123,14 @@ const allTags = await getAllTags();
     const activeTags = new Set<string>();
 
     function applyFilters() {
-      const query = (searchInput?.value ?? '').trim().toLowerCase();
+      const rawQuery = searchInput?.value ?? '';
       let visibleCount = 0;
 
       for (const card of cards) {
         const searchText = card.dataset.search ?? '';
         const cardTags = (card.dataset.tags ?? '').split(',').filter(Boolean);
 
-        const matchesQuery = !query || searchText.includes(query);
+        const matchesQuery = matchesSearchQuery(searchText, rawQuery);
         const matchesTags =
           activeTags.size === 0 || Array.from(activeTags).every((t) => cardTags.includes(t));
 
@@ -115,7 +143,7 @@ const allTags = await getAllTags();
         countEl.textContent = `Showing ${visibleCount} of ${cards.length} recipes`;
       }
       if (clearBtn) {
-        clearBtn.hidden = !query && activeTags.size === 0;
+        clearBtn.hidden = !rawQuery.trim() && activeTags.size === 0;
       }
       if (emptyState) {
         emptyState.hidden = visibleCount > 0;
