@@ -353,6 +353,34 @@ main {
 
 .filter-row {
   display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.filter-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.filter-group {
+  display: flex;
+  align-items: baseline;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.filter-label {
+  min-width: 3rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.filter-status {
+  display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
@@ -363,6 +391,23 @@ main {
   display: flex;
   flex-wrap: wrap;
   gap: 0.45rem;
+}
+
+.tag-pill-lg {
+  padding: 0.5rem 1rem;
+  font-size: 0.95rem;
+}
+
+.tag-archive-section + .tag-archive-section {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px dashed var(--border);
+}
+
+.tag-archive-heading {
+  font-size: 1rem;
+  margin-bottom: 0.75rem;
+  color: var(--text-muted);
 }
 
 /* Recipe Grid & Cards */
