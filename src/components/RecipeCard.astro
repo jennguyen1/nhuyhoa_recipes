@@ -1,0 +1,106 @@
+---
+import type { Recipe } from '../types/recipe';
+import { withBase } from '../lib/paths';
+import { getSearchableText } from '../lib/recipes';
+import { DAYS_OF_WEEK } from '../lib/storage';
+
+interface Props {
+  recipe: Recipe;
+}
+
+const { recipe } = Astro.props;
+const recipeUrl = withBase(`/recipes/${recipe.slug}`);
+const coverImage = recipe.images[0] ? withBase(recipe.images[0]) : null;
+const totalIngredients =
+  recipe.ingredients.meat.length +
+  recipe.ingredients.veggie.length +
+  recipe.ingredients.fruit.length +
+  recipe.ingredients.other.length;
+---
+
+<article
+  class="recipe-card"
+  data-slug={recipe.slug}
+  data-search={getSearchableText(recipe)}
+  data-tags={recipe.tags.join(',')}
+>
+  <a href={recipeUrl} class="card-media" aria-label={`View ${recipe.title}`}>
+    {
+      coverImage ? (
+        <>
+          <img src={coverImage} alt={recipe.title} loading="lazy" />
+          {recipe.images.length > 1 && (
+            <span class="photo-count-badge">{recipe.images.length} photos</span>
+          )}
+        </>
+      ) : (
+        <div class="botanical-fallback">
+          <svg width="34" height="34" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <path
+              d="M46 18C32 18 22 25 20 39c11-2 20-9 26-21Z"
+              fill="var(--accent)"
+              opacity="0.82"
+            />
+            <path
+              d="M20 46c3-9 9-16 19-22"
+              stroke="var(--accent-strong)"
+              stroke-width="2.5"
+              stroke-linecap="round"
+            />
+          </svg>
+          <span class="botanical-fallback-title">{recipe.title}</span>
+          <span class="botanical-fallback-sub">Kitchen Note</span>
+        </div>
+      )
+    }
+  </a>
+
+  <div class="card-body">
+    <h2 class="card-title">
+      <a href={recipeUrl}>{recipe.title}</a>
+    </h2>
+
+    {recipe.description && <p class="card-desc">{recipe.description}</p>}
+
+    <div class="card-meta">
+      {recipe.prepTime && <span>Prep {recipe.prepTime}</span>}
+      {recipe.cookTime && <span>Cook {recipe.cookTime}</span>}
+      <span>{totalIngredients} ingredients</span>
+    </div>
+
+    <div class="card-tags">
+      {
+        recipe.tags.map((tag) => (
+          <a href={withBase(`/tags/${tag}`)} class="tag-pill">
+            #{tag}
+          </a>
+        ))
+      }
+    </div>
+
+    <div class="card-actions">
+      <button
+        type="button"
+        class="btn btn-sm js-favorite-btn"
+        data-slug={recipe.slug}
+        aria-pressed="false"
+      >
+        ♡ Favorite
+      </button>
+
+      <div class="planner-inline">
+        <select class="day-select js-day-select" aria-label={`Select day for ${recipe.title}`}>
+          {DAYS_OF_WEEK.map((day) => <option value={day}>{day}</option>)}
+        </select>
+        <button
+          type="button"
+          class="btn btn-sm btn-soft js-plan-add"
+          data-slug={recipe.slug}
+          data-label="+ Plan"
+        >
+          + Plan
+        </button>
+      </div>
+    </div>
+  </div>
+</article>

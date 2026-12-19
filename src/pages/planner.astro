@@ -1,0 +1,368 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { withBase } from '../lib/paths';
+import { getAllRecipes, INGREDIENT_CATEGORIES } from '../lib/recipes';
+import { DAYS_OF_WEEK } from '../lib/storage';
+
+const recipes = await getAllRecipes();
+const serializedRecipes = JSON.stringify(
+  recipes.map((recipe) => ({
+    slug: recipe.slug,
+    title: recipe.title,
+    url: withBase(`/recipes/${recipe.slug}`),
+    ingredients: recipe.ingredients,
+  }))
+).replace(/</g, '\\u003c');
+const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g, '\\u003c');
+---
+
+<BaseLayout title="Meal Planner & Favorites | nhuyhoa recipes" activeNav="planner">
+  <section class="hero">
+    <span class="hero-eyebrow">Kitchen Organization</span>
+    <h1>Weekly Meal Planner &amp; Favorites</h1>
+    <p>
+      Everything here is saved locally in your browser. Plan meals from Monday through Sunday and
+      your grocery list updates automatically by ingredient category.
+    </p>
+  </section>
+
+  <section class="panel" style="margin-bottom: 1.75rem;" aria-label="Saved favorites">
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem;">
+      <h2 style="margin: 0;">Saved Favorites</h2>
+      <a href={withBase('/')} class="btn btn-sm btn-soft">Browse Recipes</a>
+    </div>
+    <div id="favorites-container"></div>
+  </section>
+
+  <section style="margin-bottom: 1.75rem;" aria-label="7-day meal planner">
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem;">
+      <h2 style="margin: 0;">7-Day Meal Plan</h2>
+      <button id="clear-plan-btn" type="button" class="btn btn-sm btn-danger-outline">
+        Clear Week
+      </button>
+    </div>
+
+    <div class="planner-grid" id="planner-grid">
+      {
+        DAYS_OF_WEEK.map((day) => (
+          <div class="day-card" data-day={day}>
+            <h3>{day}</h3>
+            <ul class="planned-list js-day-list" data-day={day} />
+            <div style="margin-top: auto; display: flex; gap: 0.4rem;">
+              <select
+                class="day-select js-add-select"
+                data-day={day}
+                style="flex: 1; min-width: 0;"
+                aria-label={`Add recipe to ${day}`}
+              >
+                <option value="">+ Add recipe...</option>
+                {recipes.map((r) => (
+                  <option value={r.slug}>{r.title}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+        ))
+      }
+    </div>
+  </section>
+
+  <section class="panel" aria-label="Auto-grouped shopping list">
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem;">
+      <div>
+        <h2 style="margin: 0;">Shopping List</h2>
+        <p style="margin: 0.25rem 0 0; color: var(--text-muted); font-size: 0.9rem;">
+          Aggregated from your planned meals and grouped into Meat, Veggie, Fruit, and Other.
+        </p>
+      </div>
+      <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+        <button id="reset-shopping-btn" type="button" class="btn btn-sm">
+          Uncheck All
+        </button>
+        <button id="print-shopping-btn" type="button" class="btn btn-sm btn-soft no-print">
+          Print List
+        </button>
+      </div>
+    </div>
+
+    <div id="shopping-container"></div>
+  </section>
+
+  <script id="recipes-data" type="application/json" set:html={serializedRecipes} />
+  <script id="categories-data" type="application/json" set:html={serializedCategories} />
+
+  <script>
+    import {
+      addRecipeToDay,
+      clearCheckedShoppingItems,
+      clearMealPlan,
+      DAYS_OF_WEEK,
+      getCheckedShoppingItems,
+      getFavorites,
+      getMealPlan,
+      removeRecipeFromDay,
+      setShoppingItemChecked,
+      toggleFavorite,
+      type DayOfWeek,
+    } from '../lib/storage';
+    import type { IngredientCategory, IngredientItem } from '../types/recipe';
+
+    interface SerializedRecipe {
+      slug: string;
+      title: string;
+      url: string;
+      ingredients: Record<IngredientCategory, IngredientItem[]>;
+    }
+
+    interface CategoryDef {
+      key: IngredientCategory;
+      label: string;
+    }
+
+    const recipesRaw = document.getElementById('recipes-data')?.textContent ?? '[]';
+    const categoriesRaw = document.getElementById('categories-data')?.textContent ?? '[]';
+    const recipesList = JSON.parse(recipesRaw) as SerializedRecipe[];
+    const categories = JSON.parse(categoriesRaw) as CategoryDef[];
+    const recipeBySlug = new Map(recipesList.map((r) => [r.slug, r]));
+
+    const favoritesContainer = document.getElementById('favorites-container');
+    const shoppingContainer = document.getElementById('shopping-container');
+    const clearPlanBtn = document.getElementById('clear-plan-btn');
+    const resetShoppingBtn = document.getElementById('reset-shopping-btn');
+    const printShoppingBtn = document.getElementById('print-shopping-btn');
+
+    function createEl<K extends keyof HTMLElementTagNameMap>(
+      tag: K,
+      className?: string,
+      text?: string
+    ): HTMLElementTagNameMap[K] {
+      const el = document.createElement(tag);
+      if (className) el.className = className;
+      if (text !== undefined) el.textContent = text;
+      return el;
+    }
+
+    function renderFavorites() {
+      if (!favoritesContainer) return;
+      favoritesContainer.innerHTML = '';
+
+      const slugs = getFavorites().filter((slug) => recipeBySlug.has(slug));
+      if (slugs.length === 0) {
+        const empty = createEl(
+          'p',
+          undefined,
+          'No saved favorites yet. Click "Favorite" on any recipe card to star it here.'
+        );
+        empty.style.color = 'var(--text-muted)';
+        empty.style.margin = '0';
+        favoritesContainer.appendChild(empty);
+        return;
+      }
+
+      const list = createEl('ul', 'planned-list');
+      for (const slug of slugs) {
+        const recipe = recipeBySlug.get(slug);
+        if (!recipe) continue;
+
+        const li = createEl('li', 'planned-item');
+        const link = createEl('a', undefined, recipe.title);
+        link.href = recipe.url;
+        link.style.fontWeight = '600';
+
+        const controls = createEl('div', 'planner-inline');
+        const daySelect = createEl('select', 'day-select');
+        for (const day of DAYS_OF_WEEK) {
+          const opt = createEl('option', undefined, day);
+          opt.value = day;
+          daySelect.appendChild(opt);
+        }
+
+        const addBtn = createEl('button', 'btn btn-sm btn-soft', '+ Plan');
+        addBtn.type = 'button';
+        addBtn.addEventListener('click', () => {
+          addRecipeToDay(daySelect.value as DayOfWeek, slug);
+          renderAll();
+        });
+
+        const removeBtn = createEl('button', 'btn btn-sm btn-danger-outline', 'Remove');
+        removeBtn.type = 'button';
+        removeBtn.addEventListener('click', () => {
+          toggleFavorite(slug);
+          renderAll();
+        });
+
+        controls.append(daySelect, addBtn, removeBtn);
+        li.append(link, controls);
+        list.appendChild(li);
+      }
+
+      favoritesContainer.appendChild(list);
+    }
+
+    function renderPlanner() {
+      const plan = getMealPlan();
+      for (const day of DAYS_OF_WEEK) {
+        const ul = document.querySelector<HTMLUListElement>(`.js-day-list[data-day="${day}"]`);
+        if (!ul) continue;
+        ul.innerHTML = '';
+
+        const slugs = plan[day].filter((slug) => recipeBySlug.has(slug));
+        if (slugs.length === 0) {
+          const empty = createEl('li', undefined, 'Nothing planned');
+          empty.style.color = 'var(--text-muted)';
+          empty.style.fontSize = '0.85rem';
+          ul.appendChild(empty);
+          continue;
+        }
+
+        for (const slug of slugs) {
+          const recipe = recipeBySlug.get(slug);
+          if (!recipe) continue;
+
+          const li = createEl('li', 'planned-item');
+          const link = createEl('a', undefined, recipe.title);
+          link.href = recipe.url;
+
+          const removeBtn = createEl('button', 'btn btn-sm', '×');
+          removeBtn.type = 'button';
+          removeBtn.setAttribute('aria-label', `Remove ${recipe.title} from ${day}`);
+          removeBtn.addEventListener('click', () => {
+            removeRecipeFromDay(day, slug);
+            renderAll();
+          });
+
+          li.append(link, removeBtn);
+          ul.appendChild(li);
+        }
+      }
+    }
+
+    function renderShoppingList() {
+      if (!shoppingContainer) return;
+      shoppingContainer.innerHTML = '';
+
+      const plan = getMealPlan();
+      const plannedSlugs = DAYS_OF_WEEK.flatMap((day) => plan[day]).filter((slug) =>
+        recipeBySlug.has(slug)
+      );
+
+      if (plannedSlugs.length === 0) {
+        const empty = createEl(
+          'div',
+          'empty-state',
+          'Add recipes to any day above to generate your categorized shopping list.'
+        );
+        shoppingContainer.appendChild(empty);
+        return;
+      }
+
+      const checkedMap = getCheckedShoppingItems();
+      const grid = createEl('div', 'shopping-grid');
+
+      for (const { key, label } of categories) {
+        const aggregated = new Map<
+          string,
+          { name: string; details: string[]; count: number }
+        >();
+
+        for (const slug of plannedSlugs) {
+          const recipe = recipeBySlug.get(slug);
+          if (!recipe) continue;
+
+          for (const item of recipe.ingredients[key]) {
+            const normName = item.name.trim().toLowerCase();
+            const entry = aggregated.get(normName) ?? {
+              name: item.name,
+              details: [],
+              count: 0,
+            };
+            entry.count += 1;
+            const detailParts = [item.amount, recipe.title].filter(Boolean);
+            if (detailParts.length > 0) {
+              entry.details.push(detailParts.join(' • '));
+            }
+            aggregated.set(normName, entry);
+          }
+        }
+
+        if (aggregated.size === 0) continue;
+
+        const block = createEl('div', 'day-card');
+        const heading = createEl('div', 'category-heading', label);
+        const list = createEl('ul', 'check-list');
+
+        for (const [normName, entry] of aggregated.entries()) {
+          const itemKey = `${key}:${normName}`;
+          const li = createEl('li');
+          const checkLabel = createEl('label', 'check-item');
+          const checkbox = createEl('input');
+          checkbox.type = 'checkbox';
+          checkbox.checked = Boolean(checkedMap[itemKey]);
+          if (checkbox.checked) checkLabel.classList.add('is-checked');
+
+          checkbox.addEventListener('change', () => {
+            setShoppingItemChecked(itemKey, checkbox.checked);
+            checkLabel.classList.toggle('is-checked', checkbox.checked);
+          });
+
+          const textWrap = createEl('span', 'check-text');
+          const titleSpan = createEl('strong', undefined, entry.name);
+          textWrap.appendChild(titleSpan);
+
+          if (entry.details.length > 0) {
+            const sub = createEl('div', undefined, entry.details.join(' | '));
+            sub.style.fontSize = '0.8rem';
+            sub.style.color = 'var(--text-muted)';
+            textWrap.appendChild(sub);
+          }
+
+          checkLabel.append(checkbox, textWrap);
+          li.appendChild(checkLabel);
+          list.appendChild(li);
+        }
+
+        block.append(heading, list);
+        grid.appendChild(block);
+      }
+
+      shoppingContainer.appendChild(grid);
+    }
+
+    function renderAll() {
+      renderFavorites();
+      renderPlanner();
+      renderShoppingList();
+    }
+
+    document.querySelectorAll<HTMLSelectElement>('.js-add-select').forEach((select) => {
+      select.addEventListener('change', () => {
+        const day = select.dataset.day as DayOfWeek | undefined;
+        const slug = select.value;
+        if (day && slug) {
+          addRecipeToDay(day, slug);
+          select.value = '';
+          renderAll();
+        }
+      });
+    });
+
+    clearPlanBtn?.addEventListener('click', () => {
+      clearMealPlan();
+      renderAll();
+    });
+
+    resetShoppingBtn?.addEventListener('click', () => {
+      clearCheckedShoppingItems();
+      renderShoppingList();
+    });
+
+    printShoppingBtn?.addEventListener('click', () => {
+      window.print();
+    });
+
+    window.addEventListener('nhuyhoa:state-change', renderAll);
+    window.addEventListener('storage', renderAll);
+
+    renderAll();
+  </script>
+</BaseLayout>

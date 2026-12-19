@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 540" fill="none">
+  <rect width="800" height="540" fill="#EAEFE6"/>
+  <circle cx="400" cy="255" r="145" fill="#FBF8F1" stroke="#B7A994" stroke-width="5"/>
+  <circle cx="400" cy="255" r="115" fill="#9E6A3E"/>
+  <circle cx="400" cy="255" r="88" fill="#B27A4B"/>
+  <circle cx="372" cy="235" r="7" fill="#E6D2B5"/>
+  <circle cx="418" cy="240" r="6" fill="#E6D2B5"/>
+  <circle cx="395" cy="272" r="8" fill="#E6D2B5"/>
+  <circle cx="430" cy="278" r="5" fill="#E6D2B5"/>
+  <circle cx="575" cy="310" r="46" fill="#89B35C"/>
+  <circle cx="575" cy="310" r="36" fill="#DCE8B2"/>
+  <text x="400" y="480" text-anchor="middle" font-family="Georgia, serif" font-size="23" fill="#3E4B3B">Creamy Peanut-Hoisin Lime Dipping Sauce</text>
+</svg>

@@ -1,0 +1,187 @@
+---
+import '../styles/global.css';
+import { withBase } from '../lib/paths';
+
+interface Props {
+  title?: string;
+  description?: string;
+  activeNav?: 'recipes' | 'tags' | 'planner';
+}
+
+const {
+  title = 'nhuyhoa recipes',
+  description = 'Cozy botanical kitchen notebook for family recipes, tags, and weekly meal planning.',
+  activeNav = 'recipes',
+} = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href={withBase('/favicon.svg')} />
+    <title>{title}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script is:inline>
+      (function () {
+        try {
+          var saved = localStorage.getItem('nhuyhoa_theme');
+          if (saved === 'dark') {
+            document.documentElement.setAttribute('data-theme', 'dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href={withBase('/')} class="brand">
+          <svg width="26" height="26" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <rect width="64" height="64" rx="16" fill="currentColor" opacity="0.12" />
+            <path d="M46 18C32 18 22 25 20 39c11-2 20-9 26-21Z" fill="currentColor" />
+            <path
+              d="M20 46c3-9 9-16 19-22"
+              stroke="var(--bg)"
+              stroke-width="2.5"
+              stroke-linecap="round"
+            />
+          </svg>
+          <span>nhuyhoa recipes</span>
+        </a>
+
+        <nav class="nav-links" aria-label="Main navigation">
+          <a
+            href={withBase('/')}
+            class:list={['nav-link', { active: activeNav === 'recipes' }]}
+          >
+            Recipes
+          </a>
+          <a
+            href={withBase('/tags')}
+            class:list={['nav-link', { active: activeNav === 'tags' }]}
+          >
+            Tags
+          </a>
+          <a
+            href={withBase('/planner')}
+            class:list={['nav-link', { active: activeNav === 'planner' }]}
+          >
+            <span>Meal Planner</span>
+            <span id="nav-planner-badge" class="nav-badge" hidden>0</span>
+          </a>
+          <button
+            id="theme-toggle"
+            type="button"
+            class="btn btn-sm"
+            aria-label="Toggle dark mode"
+          >
+            Dark mode
+          </button>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <div class="container">
+        <slot />
+      </div>
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <span>nhuyhoa recipes &bull; A cozy botanical kitchen notebook</span>
+      </div>
+    </footer>
+
+    <script>
+      import {
+        addRecipeToDay,
+        DAYS_OF_WEEK,
+        getFavorites,
+        getPlannedRecipeCount,
+        getTheme,
+        setTheme,
+        toggleFavorite,
+        type DayOfWeek,
+      } from '../lib/storage';
+
+      const themeBtn = document.getElementById('theme-toggle');
+      const plannerBadge = document.getElementById('nav-planner-badge');
+
+      function updateThemeButton() {
+        if (!themeBtn) return;
+        const current = getTheme();
+        themeBtn.textContent = current === 'dark' ? 'Light mode' : 'Dark mode';
+        themeBtn.setAttribute('aria-pressed', String(current === 'dark'));
+      }
+
+      function syncSharedControls() {
+        const favs = new Set(getFavorites());
+        document.querySelectorAll<HTMLButtonElement>('.js-favorite-btn').forEach((btn) => {
+          const slug = btn.dataset.slug;
+          if (!slug) return;
+          const active = favs.has(slug);
+          btn.setAttribute('aria-pressed', String(active));
+          btn.textContent = active ? '♥ Favorited' : '♡ Favorite';
+        });
+
+        if (plannerBadge) {
+          const count = getPlannedRecipeCount();
+          plannerBadge.textContent = String(count);
+          plannerBadge.hidden = count === 0;
+        }
+      }
+
+      themeBtn?.addEventListener('click', () => {
+        const next = getTheme() === 'dark' ? 'light' : 'dark';
+        setTheme(next);
+        updateThemeButton();
+      });
+
+      document.addEventListener('click', (event) => {
+        const target = event.target;
+        if (!(target instanceof Element)) return;
+
+        const favBtn = target.closest<HTMLButtonElement>('.js-favorite-btn');
+        if (favBtn) {
+          const slug = favBtn.dataset.slug;
+          if (slug) {
+            toggleFavorite(slug);
+            syncSharedControls();
+          }
+          return;
+        }
+
+        const planBtn = target.closest<HTMLButtonElement>('.js-plan-add');
+        if (planBtn) {
+          const slug = planBtn.dataset.slug;
+          const wrapper = planBtn.closest('.planner-inline');
+          const select = wrapper?.querySelector<HTMLSelectElement>('.js-day-select');
+          const day = (select?.value ?? 'Mon') as DayOfWeek;
+          if (slug && DAYS_OF_WEEK.includes(day)) {
+            addRecipeToDay(day, slug);
+            const originalLabel = planBtn.dataset.label ?? '+ Plan';
+            planBtn.textContent = `✓ ${day}`;
+            window.setTimeout(() => {
+              planBtn.textContent = originalLabel;
+            }, 1200);
+          }
+        }
+      });
+
+      window.addEventListener('nhuyhoa:state-change', syncSharedControls);
+      window.addEventListener('storage', syncSharedControls);
+
+      updateThemeButton();
+      syncSharedControls();
+    </script>
+  </body>
+</html>

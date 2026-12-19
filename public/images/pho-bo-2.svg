@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 540" fill="none">
+  <rect width="800" height="540" fill="#ECEBE2"/>
+  <g fill="#7C4E2C">
+    <circle cx="280" cy="240" r="18"/>
+    <ellipse cx="280" cy="204" rx="10" ry="22"/>
+    <ellipse cx="280" cy="276" rx="10" ry="22"/>
+    <ellipse cx="244" cy="240" rx="22" ry="10"/>
+    <ellipse cx="316" cy="240" rx="22" ry="10"/>
+  </g>
+  <rect x="370" y="185" width="130" height="26" rx="13" transform="rotate(18 370 185)" fill="#9E6239"/>
+  <rect x="360" y="235" width="135" height="24" rx="12" transform="rotate(-10 360 235)" fill="#8B5430"/>
+  <circle cx="565" cy="260" r="46" fill="#7EA355"/>
+  <circle cx="565" cy="260" r="36" fill="#DFEAAD"/>
+  <text x="400" y="480" text-anchor="middle" font-family="Georgia, serif" font-size="23" fill="#44483D">Toasted Star Anise, Cinnamon &amp; Fresh Lime</text>
+</svg>

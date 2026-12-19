@@ -1,0 +1,262 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { withBase } from '../../lib/paths';
+import { getAllRecipes, INGREDIENT_CATEGORIES } from '../../lib/recipes';
+import { DAYS_OF_WEEK } from '../../lib/storage';
+import type { Recipe } from '../../types/recipe';
+
+export async function getStaticPaths() {
+  const recipes = await getAllRecipes();
+  return recipes.map((recipe) => ({
+    params: { slug: recipe.slug },
+    props: { recipe },
+  }));
+}
+
+interface Props {
+  recipe: Recipe;
+}
+
+const { recipe } = Astro.props;
+const images = recipe.images.map((src) => withBase(src));
+const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
+  ({ key }) => recipe.ingredients[key].length > 0
+);
+---
+
+<BaseLayout title={`${recipe.title} | nhuyhoa recipes`} activeNav="recipes">
+  <p class="no-print" style="margin-bottom: 1rem;">
+    <a href={withBase('/')}>&larr; Back to all recipes</a>
+  </p>
+
+  <article class="recipe-detail">
+    <header class="recipe-header">
+      <h1>{recipe.title}</h1>
+      {recipe.description && <p style="color: var(--text-muted); margin: 0 0 0.85rem;">{recipe.description}</p>}
+
+      <div class="card-tags">
+        {
+          recipe.tags.map((tag) => (
+            <a href={withBase(`/tags/${tag}`)} class="tag-pill">
+              #{tag}
+            </a>
+          ))
+        }
+      </div>
+
+      <div class="recipe-meta-row">
+        {recipe.prepTime && <span><strong>Prep:</strong> {recipe.prepTime}</span>}
+        {recipe.cookTime && <span><strong>Cook:</strong> {recipe.cookTime}</span>}
+        {recipe.servings && <span><strong>Servings:</strong> {recipe.servings}</span>}
+      </div>
+
+      <div class="recipe-toolbar no-print">
+        <button
+          type="button"
+          class="btn js-favorite-btn"
+          data-slug={recipe.slug}
+          aria-pressed="false"
+        >
+          ♡ Favorite
+        </button>
+
+        <div class="planner-inline">
+          <select class="day-select js-day-select" aria-label="Select day for meal plan">
+            {DAYS_OF_WEEK.map((day) => <option value={day}>{day}</option>)}
+          </select>
+          <button
+            type="button"
+            class="btn btn-soft js-plan-add"
+            data-slug={recipe.slug}
+            data-label="+ Add to Meal Plan"
+          >
+            + Add to Meal Plan
+          </button>
+        </div>
+
+        <button
+          id="cook-mode-btn"
+          type="button"
+          class="btn"
+          aria-pressed="false"
+        >
+          Cook Mode
+        </button>
+
+        <button id="print-recipe-btn" type="button" class="btn">
+          Print
+        </button>
+
+        <span id="wake-lock-status" class="wake-lock-status" aria-live="polite"></span>
+      </div>
+    </header>
+
+    {
+      images.length > 0 && (
+        <section class="gallery-section" aria-label="Recipe photos">
+          <div class="gallery-main">
+            <img id="gallery-active-img" src={images[0]} alt={recipe.title} />
+          </div>
+
+          {images.length > 1 && (
+            <div class="gallery-thumbs">
+              {images.map((imgUrl, index) => (
+                <button
+                  type="button"
+                  class:list={['gallery-thumb', 'js-gallery-thumb', { active: index === 0 }]}
+                  data-src={imgUrl}
+                  aria-label={`View photo ${index + 1}`}
+                >
+                  <img src={imgUrl} alt={`${recipe.title} view ${index + 1}`} loading="lazy" />
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+      )
+    }
+
+    <div class="recipe-layout">
+      <section class="panel" aria-label="Ingredients">
+        <h2>Ingredients</h2>
+        {
+          nonEmptyCategories.map(({ key, label }) => (
+            <div class="category-block">
+              <div class="category-heading">{label}</div>
+              <ul class="check-list">
+                {recipe.ingredients[key].map((item) => (
+                  <li>
+                    <label class="check-item js-check-label">
+                      <input type="checkbox" class="js-check-box" />
+                      <span class="check-text">
+                        {item.amount && <strong>{item.amount} </strong>}
+                        {item.name}
+                        {item.note && (
+                          <span style="color: var(--text-muted);"> ({item.note})</span>
+                        )}
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))
+        }
+      </section>
+
+      <section class="panel" aria-label="Instructions">
+        <h2>Instructions</h2>
+        <ol class="check-list">
+          {
+            recipe.instructions.map((step, index) => (
+              <li>
+                <label class="check-item js-check-label">
+                  <input type="checkbox" class="js-check-box" />
+                  <span class="step-number">{index + 1}</span>
+                  <span class="check-text">{step}</span>
+                </label>
+              </li>
+            ))
+          }
+        </ol>
+
+        {
+          recipe.notes && (
+            <aside class="recipe-notes">
+              <strong>Kitchen Note:</strong> {recipe.notes}
+            </aside>
+          )
+        }
+      </section>
+    </div>
+  </article>
+
+  <script>
+    const cookBtn = document.getElementById('cook-mode-btn');
+    const printBtn = document.getElementById('print-recipe-btn');
+    const wakeStatus = document.getElementById('wake-lock-status');
+    const activeImg = document.getElementById('gallery-active-img') as HTMLImageElement | null;
+    const thumbButtons = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('.js-gallery-thumb')
+    );
+
+    let wakeLock: WakeLockSentinel | null = null;
+    let cookModeEnabled = false;
+
+    async function requestWakeLock() {
+      if (!('wakeLock' in navigator)) {
+        if (wakeStatus) {
+          wakeStatus.textContent = 'Cook Mode on (screen wake lock not supported by this browser).';
+        }
+        return;
+      }
+
+      try {
+        wakeLock = await navigator.wakeLock.request('screen');
+        if (wakeStatus) {
+          wakeStatus.textContent = 'Cook Mode on • Screen staying awake';
+        }
+        wakeLock.addEventListener('release', () => {
+          if (!cookModeEnabled && wakeStatus) {
+            wakeStatus.textContent = '';
+          }
+        });
+      } catch {
+        if (wakeStatus) {
+          wakeStatus.textContent = 'Cook Mode on (wake lock unavailable in this tab).';
+        }
+      }
+    }
+
+    async function releaseWakeLock() {
+      if (wakeLock) {
+        try {
+          await wakeLock.release();
+        } catch {
+          // Ignore release errors
+        }
+        wakeLock = null;
+      }
+      if (wakeStatus) wakeStatus.textContent = '';
+    }
+
+    cookBtn?.addEventListener('click', async () => {
+      cookModeEnabled = !cookModeEnabled;
+      document.body.classList.toggle('cook-mode', cookModeEnabled);
+      cookBtn.setAttribute('aria-pressed', String(cookModeEnabled));
+      cookBtn.textContent = cookModeEnabled ? 'Exit Cook Mode' : 'Cook Mode';
+
+      if (cookModeEnabled) {
+        await requestWakeLock();
+      } else {
+        await releaseWakeLock();
+      }
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (cookModeEnabled && document.visibilityState === 'visible') {
+        void requestWakeLock();
+      }
+    });
+
+    printBtn?.addEventListener('click', () => {
+      window.print();
+    });
+
+    for (const thumb of thumbButtons) {
+      thumb.addEventListener('click', () => {
+        const src = thumb.dataset.src;
+        if (activeImg && src) {
+          activeImg.src = src;
+          thumbButtons.forEach((b) => b.classList.toggle('active', b === thumb));
+        }
+      });
+    }
+
+    document.querySelectorAll<HTMLInputElement>('.js-check-box').forEach((box) => {
+      box.addEventListener('change', () => {
+        box.closest('.js-check-label')?.classList.toggle('is-checked', box.checked);
+      });
+    });
+  </script>
+</BaseLayout>
