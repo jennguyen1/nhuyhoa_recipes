@@ -1,0 +1,154 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import RecipeCard from '../components/RecipeCard.astro';
+import { getAllRecipes, getAllTags } from '../lib/recipes';
+
+const recipes = await getAllRecipes();
+const allTags = await getAllTags();
+---
+
+<BaseLayout title="nhuyhoa recipes" activeNav="recipes">
+  <section class="hero">
+    <span class="hero-eyebrow">Cozy Botanical Kitchen Notebook</span>
+    <h1>Warm, everyday recipes collected in one place</h1>
+    <p>
+      Search by dish name, tag, or ingredient—save favorites, cook hands-free, and turn your weekly
+      meal plan into a grouped grocery list.
+    </p>
+
+    <div class="search-controls">
+      <div class="search-input-wrap">
+        <svg
+          class="search-icon"
+          width="18"
+          height="18"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          aria-hidden="true"
+        >
+          <circle cx="11" cy="11" r="8" />
+          <path d="m21 21-4.3-4.3" />
+        </svg>
+        <input
+          id="recipe-search"
+          type="search"
+          class="search-input"
+          placeholder="Search recipes, tags, or ingredients (e.g. pork belly, mango, soup)..."
+          aria-label="Search recipes"
+        />
+      </div>
+
+      <div class="filter-row">
+        <div class="filter-pills" id="tag-filters" role="group" aria-label="Filter by tag">
+          {
+            allTags.map(({ tag, count }) => (
+              <button
+                type="button"
+                class="tag-pill js-filter-tag"
+                data-tag={tag}
+                aria-pressed="false"
+              >
+                #{tag} ({count})
+              </button>
+            ))
+          }
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 0.75rem;">
+          <span id="recipe-count" class="card-meta">
+            Showing {recipes.length} of {recipes.length} recipes
+          </span>
+          <button id="clear-filters" type="button" class="btn btn-sm" hidden>
+            Clear filters
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-label="Recipe gallery">
+    <div id="recipe-grid" class="recipe-grid">
+      {recipes.map((recipe) => <RecipeCard recipe={recipe} />)}
+    </div>
+
+    <div id="empty-search-state" class="empty-state" hidden>
+      <p>No recipes matched your current search and tag filters.</p>
+      <button id="empty-clear-btn" type="button" class="btn btn-soft">
+        Reset filters
+      </button>
+    </div>
+  </section>
+
+  <script>
+    const searchInput = document.getElementById('recipe-search') as HTMLInputElement | null;
+    const filterButtons = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('.js-filter-tag')
+    );
+    const cards = Array.from(document.querySelectorAll<HTMLElement>('#recipe-grid .recipe-card'));
+    const countEl = document.getElementById('recipe-count');
+    const clearBtn = document.getElementById('clear-filters');
+    const emptyClearBtn = document.getElementById('empty-clear-btn');
+    const emptyState = document.getElementById('empty-search-state');
+
+    const activeTags = new Set<string>();
+
+    function applyFilters() {
+      const query = (searchInput?.value ?? '').trim().toLowerCase();
+      let visibleCount = 0;
+
+      for (const card of cards) {
+        const searchText = card.dataset.search ?? '';
+        const cardTags = (card.dataset.tags ?? '').split(',').filter(Boolean);
+
+        const matchesQuery = !query || searchText.includes(query);
+        const matchesTags =
+          activeTags.size === 0 || Array.from(activeTags).every((t) => cardTags.includes(t));
+
+        const show = matchesQuery && matchesTags;
+        card.hidden = !show;
+        if (show) visibleCount += 1;
+      }
+
+      if (countEl) {
+        countEl.textContent = `Showing ${visibleCount} of ${cards.length} recipes`;
+      }
+      if (clearBtn) {
+        clearBtn.hidden = !query && activeTags.size === 0;
+      }
+      if (emptyState) {
+        emptyState.hidden = visibleCount > 0;
+      }
+    }
+
+    function resetAllFilters() {
+      if (searchInput) searchInput.value = '';
+      activeTags.clear();
+      for (const btn of filterButtons) {
+        btn.setAttribute('aria-pressed', 'false');
+      }
+      applyFilters();
+    }
+
+    searchInput?.addEventListener('input', applyFilters);
+
+    for (const btn of filterButtons) {
+      btn.addEventListener('click', () => {
+        const tag = btn.dataset.tag;
+        if (!tag) return;
+        if (activeTags.has(tag)) {
+          activeTags.delete(tag);
+          btn.setAttribute('aria-pressed', 'false');
+        } else {
+          activeTags.add(tag);
+          btn.setAttribute('aria-pressed', 'true');
+        }
+        applyFilters();
+      });
+    }
+
+    clearBtn?.addEventListener('click', resetAllFilters);
+    emptyClearBtn?.addEventListener('click', resetAllFilters);
+  </script>
+</BaseLayout>

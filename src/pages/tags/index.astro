@@ -1,0 +1,28 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { withBase } from '../../lib/paths';
+import { getAllTags } from '../../lib/recipes';
+
+const tags = await getAllTags();
+---
+
+<BaseLayout title="Tags | nhuyhoa recipes" activeNav="tags">
+  <section class="hero">
+    <span class="hero-eyebrow">Browse by Category</span>
+    <h1>Recipe Tags</h1>
+    <p>Explore dishes by flavor profile, meal type, season, or dietary preference.</p>
+  </section>
+
+  <section class="panel">
+    <div class="filter-pills">
+      {
+        tags.map(({ tag, count }) => (
+          <a href={withBase(`/tags/${tag}`)} class="tag-pill" style="padding: 0.5rem 1rem; font-size: 0.95rem;">
+            <span>#{tag}</span>
+            <strong>{count}</strong>
+          </a>
+        ))
+      }
+    </div>
+  </section>
+</BaseLayout>
