@@ -60,11 +60,8 @@ const totalIngredients =
       <a href={recipeUrl}>{recipe.title}</a>
     </h2>
 
-    {recipe.description && <p class="card-desc">{recipe.description}</p>}
-
     <div class="card-meta">
-      {recipe.prepTime && <span>Prep {recipe.prepTime}</span>}
-      {recipe.cookTime && <span>Cook {recipe.cookTime}</span>}
+      <span>{recipe.meal_type}</span>
       <span>{totalIngredients} ingredients</span>
     </div>
 

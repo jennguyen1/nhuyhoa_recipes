@@ -105,13 +105,13 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
       toggleFavorite,
       type DayOfWeek,
     } from '../lib/storage';
-    import type { IngredientCategory, IngredientItem } from '../types/recipe';
+    import type { IngredientCategory } from '../types/recipe';
 
     interface SerializedRecipe {
       slug: string;
       title: string;
       url: string;
-      ingredients: Record<IngredientCategory, IngredientItem[]>;
+      ingredients: Record<IngredientCategory, string[]>;
     }
 
     interface CategoryDef {
@@ -270,16 +270,15 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
           if (!recipe) continue;
 
           for (const item of recipe.ingredients[key]) {
-            const normName = item.name.trim().toLowerCase();
+            const normName = item.trim().toLowerCase();
             const entry = aggregated.get(normName) ?? {
-              name: item.name,
+              name: item,
               details: [],
               count: 0,
             };
             entry.count += 1;
-            const detailParts = [item.amount, recipe.title].filter(Boolean);
-            if (detailParts.length > 0) {
-              entry.details.push(detailParts.join(' • '));
+            if (recipe.title) {
+              entry.details.push(recipe.title);
             }
             aggregated.set(normName, entry);
           }

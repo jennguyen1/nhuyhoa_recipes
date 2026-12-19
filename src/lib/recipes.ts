@@ -45,10 +45,10 @@ export async function getRecipesByTag(tag: string): Promise<Recipe[]> {
 }
 
 export function getSearchableText(recipe: Recipe): string {
-  const ingredientNames = INGREDIENT_CATEGORIES.flatMap(({ key }) =>
-    recipe.ingredients[key].map((item) => item.name)
+  const ingredientNames = INGREDIENT_CATEGORIES.flatMap(
+    ({ key }) => recipe.ingredients[key]
   );
-  return [recipe.title, ...recipe.tags, ...ingredientNames]
+  return [recipe.title, recipe.meal_type, ...recipe.tags, ...ingredientNames]
     .join(' ')
     .toLowerCase();
 }

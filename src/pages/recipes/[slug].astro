@@ -32,7 +32,6 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
   <article class="recipe-detail">
     <header class="recipe-header">
       <h1>{recipe.title}</h1>
-      {recipe.description && <p style="color: var(--text-muted); margin: 0 0 0.85rem;">{recipe.description}</p>}
 
       <div class="card-tags">
         {
@@ -45,9 +44,7 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
       </div>
 
       <div class="recipe-meta-row">
-        {recipe.prepTime && <span><strong>Prep:</strong> {recipe.prepTime}</span>}
-        {recipe.cookTime && <span><strong>Cook:</strong> {recipe.cookTime}</span>}
-        {recipe.servings && <span><strong>Servings:</strong> {recipe.servings}</span>}
+        <span><strong>Meal Type:</strong> {recipe.meal_type}</span>
       </div>
 
       <div class="recipe-toolbar no-print">
@@ -86,6 +83,19 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
         <button id="print-recipe-btn" type="button" class="btn">
           Print
         </button>
+
+        {
+          recipe.youtube && (
+            <a
+              href={recipe.youtube}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn"
+            >
+              Watch on YouTube &nearr;
+            </a>
+          )
+        }
 
         <span id="wake-lock-status" class="wake-lock-status" aria-live="polite"></span>
       </div>
@@ -128,13 +138,7 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
                   <li>
                     <label class="check-item js-check-label">
                       <input type="checkbox" class="js-check-box" />
-                      <span class="check-text">
-                        {item.amount && <strong>{item.amount} </strong>}
-                        {item.name}
-                        {item.note && (
-                          <span style="color: var(--text-muted);"> ({item.note})</span>
-                        )}
-                      </span>
+                      <span class="check-text">{item}</span>
                     </label>
                   </li>
                 ))}
@@ -159,14 +163,6 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
             ))
           }
         </ol>
-
-        {
-          recipe.notes && (
-            <aside class="recipe-notes">
-              <strong>Kitchen Note:</strong> {recipe.notes}
-            </aside>
-          )
-        }
       </section>
     </div>
   </article>
