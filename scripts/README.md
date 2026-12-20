@@ -83,15 +83,21 @@ python -m scripts.intake
 3. Leave `Recipe Type`, `Recipe Tags`, `Ingredients - *`, and `Instructions` blank (any non-photo fields entered in `Update` mode are ignored, and a warning is logged).
 4. On the next `python -m scripts.intake` run, photos are converted and appended after the highest existing `<n>.webp` index under `public/images/<slug>/`, logged to `"Added to DB"` (`Photo-only Update`), and removed from `Form Responses 1`.
 
-**Add photos to an existing recipe on a local computer (`add_photo`):**
+**Add or replace photos for an existing recipe on a local computer (`add_photo`):**
 ```powershell
-# Accepts either a recipe slug or a full recipe title
+# Append photos (accepts either a recipe slug or a full recipe title)
 .\.venv\Scripts\python.exe -m scripts.intake.add_photo "banh-flan-ca-phe" path\to\photo1.jpg path\to\photo2.heic
 
-# Preview destination filenames without writing
-.\.venv\Scripts\python.exe -m scripts.intake.add_photo "Banh Flan Ca Phe" path\to\photo1.jpg --dry-run
+# Replace a single slot (e.g. 2.webp) from an original, optionally rotating 90/180/270 deg CW
+.\.venv\Scripts\python.exe -m scripts.intake.add_photo "banh-bao" path\to\original2.jpg --slot 2 --rotate 90
+
+# Replace all existing <n>.webp files for a recipe (prunes trailing slots if fewer photos are given)
+.\.venv\Scripts\python.exe -m scripts.intake.add_photo "pho-bo" path\to\new1.jpg path\to\new2.jpg --replace-all
+
+# Preview destination additions, replacements, or removals without writing
+.\.venv\Scripts\python.exe -m scripts.intake.add_photo "Banh Flan Ca Phe" path\to\photo1.jpg --replace-all --dry-run
 ```
-Then review and commit the generated `public/images/<slug>/<n>.webp` files to `dev` and merge to `main`.
+Always prefer passing original source files rather than existing `.webp` files when replacing/rotating to avoid double lossy WebP compression. Then review and commit the updated `public/images/<slug>/<n>.webp` files to `dev` and merge to `main`.
 
 **Run unit tests (uses in-memory DBs and mock Sheets/Drive):**
 ```powershell
@@ -120,7 +126,10 @@ Then review and commit the generated `public/images/<slug>/<n>.webp` files to `d
 | `recipe` | Yes | — | Recipe slug (e.g., `banh-flan-ca-phe`) or title (normalized via `slugify_recipe_title`). |
 | `photos` | Yes | — | One or more local image file paths (`.jpg`, `.png`, `.heic`, `.webp`, etc.). |
 | `--images-root` | No | `public/images` | Output root for per-slug `<n>.webp` folders. |
-| `--dry-run` | No | `False` | Validates inputs and prints planned `<n>.webp` destination paths without writing. |
+| `--slot` | No | `None` | Replace one existing `<N>.webp` slot (mutually exclusive with `--replace-all`; requires `1` photo and existing `<N>.webp`). |
+| `--replace-all` | No | `False` | Replace all existing `<n>.webp` photos (`1..k`) and remove any trailing higher-numbered `.webp` slots (`> k`). Mutually exclusive with `--slot`. |
+| `--rotate` | No | `0` | Extra clockwise rotation in degrees (`90`, `180`, `270`) applied after EXIF orientation transposition. |
+| `--dry-run` | No | `False` | Validates inputs and prints planned additions, replacements, or removals without writing or deleting files. |
 | `-h`, `--help` | No | — | Prints CLI usage and exits `0`. |
 
 ### Environment Variables
@@ -151,7 +160,7 @@ Then review and commit the generated `public/images/<slug>/<n>.webp` files to `d
 - **Missing `TRUSTED_SUBMITTER_EMAILS`:** Logs a warning and skips every row as `skip_invalid_email` into `"Skipped / Errors"`. Set the allowlist and re-submit or restore rows to re-process.
 - **Row skipped (`Duplicate Slug`, `Recipe Not Found`, `Update Requires Photos`, `Unsupported Mode`, `Invalid Email`, `Invalid Recipe`):** Logged to `"Skipped / Errors"` with timestamp and reason, then deleted from `Form Responses 1`. To retry after fixing data, delete the entry from `"Skipped / Errors"` (if re-entered in `Form Responses 1`) or submit a fresh Form entry.
 - **Database insert failure (`exit 1`):** `insert_recipe_atomic` rolls back the 4-table transaction (`BEGIN`/`ROLLBACK`) and **leaves the row in `Form Responses 1`** so the next run retries it cleanly.
-- **Photo download, decode, or ref error:** Logs a warning to output and `"Added to DB"` (`Warnings` column), skips only the bad photo, and **still ingests new recipes** (for photo-only `Update` rows where *all* photos fail, the row is logged to `"Skipped / Errors"` instead). Enforce limits: `<= 25 MiB` raw payload, `<= 40,000,000` pixels. Add missing `.webp` photos anytime via photo-only `Update` or `python -m scripts.intake.add_photo`.
+- **Photo download, decode, or ref error:** Logs a warning to output and `"Added to DB"` (`Warnings` column), skips only the bad photo, and **still ingests new recipes** (for photo-only `Update` rows where *all* photos fail, the row is logged to `"Skipped / Errors"` instead). Enforce limits: `<= 25 MiB` raw payload, `<= 40,000,000` pixels. Local `add_photo` runs pre-check non-empty files `<= 25 MiB` and stage all WebP conversions before replacing or deleting existing `<n>.webp` files, so batch errors leave existing photos intact. Add or replace `.webp` photos anytime via photo-only `Update` or `python -m scripts.intake.add_photo`.
 - **Unlinked or non-conforming `public/images/` assets:** `audit_images_root()` warns on orphaned `<slug>/` folders not in MotherDuck, loose files directly under `public/images/`, empty `<slug>/` folders, and entries inside `<slug>/` not matching `<n>.webp` (emitting `::warning::` annotations when `GITHUB_ACTIONS=true`). Assets are **not** auto-deleted and should be cleaned up manually.
 - **Google Sheets formula safety:** Log appends use `valueInputOption="RAW"` so user-supplied values starting with `=`, `+`, `-`, or `@` are stored literally.
 

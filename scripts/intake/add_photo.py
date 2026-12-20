@@ -1,4 +1,4 @@
-"""Local CLI helper to convert and append photos for an existing recipe."""
+"""Local CLI helper to convert and append or replace photos for an existing recipe."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 from typing import Sequence
 
-from .images import save_local_recipe_photos
+from .images import apply_local_recipe_photos
 from .slugify import slugify_recipe_title
 
 
@@ -16,8 +16,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="python -m scripts.intake.add_photo",
         description=(
-            "Convert local photo(s) to EXIF-stripped WebP and append them under "
-            "public/images/<slug>/<n>.webp for an existing recipe."
+            "Convert local photo(s) to EXIF-stripped WebP and append or replace them "
+            "under public/images/<slug>/<n>.webp for an existing recipe."
         ),
     )
     parser.add_argument(
@@ -36,10 +36,29 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=Path("public/images"),
         help="Root directory for per-slug WebP folders (default: public/images).",
     )
+    mode_group = parser.add_mutually_exclusive_group()
+    mode_group.add_argument(
+        "--slot",
+        type=int,
+        default=None,
+        help="Replace existing <N>.webp slot (requires 1 photo and existing <N>.webp).",
+    )
+    mode_group.add_argument(
+        "--replace-all",
+        action="store_true",
+        help="Replace all existing <n>.webp photos (1..k) and remove trailing slots (>k).",
+    )
+    parser.add_argument(
+        "--rotate",
+        type=int,
+        choices=(90, 180, 270),
+        default=0,
+        help="Extra clockwise rotation in degrees applied after EXIF transposition (90, 180, 270).",
+    )
     parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="Validate inputs and print destination paths without writing files.",
+        help="Validate inputs and print planned destination changes without writing or deleting files.",
     )
     args = parser.parse_args(argv)
 
@@ -48,19 +67,30 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error("Recipe argument produced an empty slug.")
 
     try:
-        paths = save_local_recipe_photos(
+        result = apply_local_recipe_photos(
             slug,
             args.photos,
             args.images_root,
+            slot=args.slot,
+            replace_all=args.replace_all,
+            rotate_cw=args.rotate,
             dry_run=args.dry_run,
         )
     except Exception as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
-    action = "Planned" if args.dry_run else "Saved"
-    for dest_path in paths:
-        print(f"{action} {dest_path}")
+    replaced_set = set(result.replaced_paths)
+    for dest_path in result.saved_paths:
+        if dest_path in replaced_set:
+            label = "Planned replace" if args.dry_run else "Replaced"
+        else:
+            label = "Planned" if args.dry_run else "Saved"
+        print(f"{label} {dest_path}")
+
+    for rem_path in result.removed_paths:
+        label = "Planned remove" if args.dry_run else "Removed"
+        print(f"{label} {rem_path}")
     return 0
 
 
