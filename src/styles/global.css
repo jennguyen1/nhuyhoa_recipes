@@ -595,17 +595,22 @@ main {
 }
 
 .gallery-main {
+  display: flex;
+  justify-content: center;
+  align-items: center;
   border-radius: var(--radius-md);
   overflow: hidden;
   border: 1px solid var(--border);
   background: var(--bg-subtle);
-  max-height: 460px;
+  max-height: 520px;
 }
 
 .gallery-main img {
-  width: 100%;
-  max-height: 460px;
-  object-fit: cover;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 520px;
+  object-fit: contain;
 }
 
 .gallery-thumbs {
