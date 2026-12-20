@@ -2,12 +2,12 @@ import type { Recipe } from '../types/recipe';
 
 export const mockRecipes: Recipe[] = [
   {
-    slug: 'thit-kho-tau',
-    title: 'Thịt Kho Tàu (Caramelized Pork Belly & Eggs)',
+    slug: 'thit-kho',
+    title: 'Thịt Kho (Caramelized Pork Belly & Eggs)',
     meal_type: 'Dinner',
     youtube: 'https://www.youtube.com/results?search_query=thit+kho+tau',
     tags: ['vietnamese', 'comfort', 'braised', 'meal-prep'],
-    images: ['/images/thit-kho.svg'],
+    images: [],
     ingredients: {
       meat: ['Pork belly'],
       veggie: ['Shallots', 'Garlic', 'Scallions'],
@@ -34,11 +34,7 @@ export const mockRecipes: Recipe[] = [
     title: 'Gỏi Cuốn (Fresh Herb & Shrimp Spring Rolls)',
     meal_type: 'Appetizer',
     tags: ['vietnamese', 'fresh', 'no-cook-friendly', 'summer'],
-    images: [
-      '/images/goi-cuon-1.svg',
-      '/images/goi-cuon-2.svg',
-      '/images/goi-cuon-3.svg',
-    ],
+    images: [],
     ingredients: {
       meat: ['Large shrimp', 'Pork loin'],
       veggie: [
@@ -95,11 +91,11 @@ export const mockRecipes: Recipe[] = [
   },
   {
     slug: 'pho-bo-nhanh',
-    title: 'Quick Weeknight Phở Bò',
+    title: 'Phở Bò Nhanh (Quick Weeknight Beef Noodle Soup)',
     meal_type: 'Dinner',
     youtube: 'https://www.youtube.com/results?search_query=pho+bo',
     tags: ['vietnamese', 'soup', 'noodles', 'comfort'],
-    images: ['/images/pho-bo-1.svg', '/images/pho-bo-2.svg'],
+    images: [],
     ingredients: {
       meat: ['Thinly sliced ribeye or sirloin', 'Beef meatballs (bò viên)'],
       veggie: [
@@ -129,33 +125,36 @@ export const mockRecipes: Recipe[] = [
     ],
   },
   {
-    slug: 'che-xoai-cot-dua',
-    title: 'Mango Sticky Rice Parfait (Chè Xoài Cốt Dừa)',
+    slug: 'xoi-che-hoa-cau',
+    title: 'Xôi Chè Hoa Cau (Mung Bean Sweet Soup & Sticky Rice)',
     meal_type: 'Dessert',
-    tags: ['sweet', 'vegetarian', 'gluten-free', 'summer'],
-    images: ['/images/che-xoai.svg'],
+    tags: ['sweet', 'vietnamese', 'vegetarian', 'gluten-free'],
+    images: [],
     ingredients: {
       meat: [],
       veggie: [],
-      fruit: ['Ripe sweet mangoes', 'Coconut milk'],
+      fruit: [],
       other: [
+        'Split mung beans (peeled)',
         'Thai sweet glutinous rice',
         'Granulated sugar',
+        'Tapioca starch',
+        'Coconut milk',
         'Fine sea salt',
-        'Toasted white sesame seeds',
+        'Pandan leaf',
       ],
     },
     instructions: [
-      'Steam soaked glutinous rice in a steamer lined with cheesecloth for 20–25 minutes until glossy and tender.',
-      'Warm 1 cup coconut milk with sugar and 1/4 tsp salt over low heat until dissolved (do not boil).',
-      'Fold the warm sweet coconut milk into the steamed rice, cover, and let absorb for 15 minutes.',
-      'Simmer the remaining coconut milk with the remaining pinch of salt (and 1 tsp cornstarch slurry if thicker sauce is desired) for a rich topping drizzle.',
-      'Spoon warm sticky rice into bowls, top generously with diced mango, drizzle with salted coconut cream, and finish with toasted sesame seeds.',
+      'Soak peeled split mung beans and glutinous rice separately for at least 3 hours, then steam the mung beans until tender and steam the glutinous rice until glossy and chewy.',
+      'Simmer water with a knotted pandan leaf and sugar until dissolved, then whisk in a tapioca starch slurry until lightly thickened and translucent.',
+      'Gently fold the steamed mung beans into the sweet pandan syrup so the beans stay intact like tiny hoa cau blossoms.',
+      'Warm coconut milk with a pinch of salt and a light tapioca slurry to make the rich topping cream.',
+      'Spoon warm sticky rice into bowls, ladle the mung bean chè over the top, and finish with salted coconut cream.',
     ],
   },
   {
     slug: 'ca-hoi-sot-bo-chanh',
-    title: 'Herb-Seared Salmon with Citrus Avocado Salsa',
+    title: 'Cá Hồi Sốt Bơ Chanh (Herb-Seared Salmon with Citrus Avocado Salsa)',
     meal_type: 'Dinner',
     tags: ['quick', 'healthy', 'gluten-free'],
     images: [],
