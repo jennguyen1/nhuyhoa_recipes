@@ -6,7 +6,7 @@ import io
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Iterable
+from typing import Callable, Iterable, Sequence
 
 MAX_LONG_EDGE = 1600
 WEBP_QUALITY = 82
@@ -77,6 +77,18 @@ def process_image_bytes(
     return dest_path
 
 
+def next_image_index(target_dir: Path) -> int:
+    """Return the next 1-based `<n>.webp` index for `target_dir`."""
+    if not target_dir.is_dir():
+        return 1
+    existing_indices = [
+        int(entry.stem)
+        for entry in target_dir.iterdir()
+        if entry.is_file() and _CANONICAL_WEBP_RE.match(entry.name)
+    ]
+    return max(existing_indices) + 1 if existing_indices else 1
+
+
 def ingest_recipe_photos(
     slug: str,
     photo_file_ids: Iterable[str],
@@ -85,13 +97,14 @@ def ingest_recipe_photos(
 ) -> tuple[list[Path], list[str]]:
     """Download and convert recipe photos into `images_root/<slug>/<n>.webp`.
 
-    Failed downloads or corrupt/unsupported images log warnings and are skipped
-    so the recipe itself is still ingested.
+    Appends after any existing `<n>.webp` files. Failed downloads or
+    corrupt/unsupported images log warnings and are skipped so the recipe
+    itself is still ingested.
     """
     saved_paths: list[Path] = []
     warnings: list[str] = []
     target_dir = images_root / slug
-    next_index = 1
+    next_index = next_image_index(target_dir)
 
     for file_id in photo_file_ids:
         dest_path = target_dir / f"{next_index}.webp"
@@ -106,6 +119,39 @@ def ingest_recipe_photos(
             )
 
     return saved_paths, warnings
+
+
+def save_local_recipe_photos(
+    slug: str,
+    source_paths: Sequence[Path],
+    images_root: Path,
+    *,
+    dry_run: bool = False,
+) -> list[Path]:
+    """Convert local image files into `images_root/<slug>/<n>.webp`."""
+    if not re.fullmatch(r"[a-z0-9-]+", slug):
+        raise ValueError(f"Invalid recipe slug: {slug!r}")
+    if not source_paths:
+        raise ValueError("Provide at least one image file.")
+
+    for src in source_paths:
+        if not src.is_file():
+            raise FileNotFoundError(f"Image file not found: {src}")
+
+    target_dir = images_root / slug
+    next_index = next_image_index(target_dir)
+    planned_paths = [
+        target_dir / f"{next_index + offset}.webp"
+        for offset in range(len(source_paths))
+    ]
+    if dry_run:
+        return planned_paths
+
+    saved_paths: list[Path] = []
+    for src, dest_path in zip(source_paths, planned_paths):
+        process_image_bytes(src.read_bytes(), dest_path)
+        saved_paths.append(dest_path)
+    return saved_paths
 
 
 def audit_images_root(

@@ -97,12 +97,26 @@ class ParserTests(unittest.TestCase):
         )
         self.assertEqual(untrusted.status, "skip_invalid_email")
 
-        update_row = validate_and_parse_row(
+        update_missing = validate_and_parse_row(
             _base_row(**{"New or Update": "Update"}),
             trusted_emails={"cook@example.com"},
             existing_slugs=set(),
         )
-        self.assertEqual(update_row.status, "skip_update_not_supported")
+        self.assertEqual(update_missing.status, "skip_recipe_not_found")
+
+        update_no_photos = validate_and_parse_row(
+            _base_row(**{"New or Update": "Update", "Photo(s)": ""}),
+            trusted_emails={"cook@example.com"},
+            existing_slugs={"pho-bo"},
+        )
+        self.assertEqual(update_no_photos.status, "skip_update_requires_photos")
+
+        bad_mode = validate_and_parse_row(
+            _base_row(**{"New or Update": "Delete"}),
+            trusted_emails={"cook@example.com"},
+            existing_slugs=set(),
+        )
+        self.assertEqual(bad_mode.status, "skip_unsupported_mode")
 
         dup_slug = validate_and_parse_row(
             _base_row(**{"Recipe Name": "Pho Bo"}),
@@ -110,6 +124,37 @@ class ParserTests(unittest.TestCase):
             existing_slugs={"pho-bo"},
         )
         self.assertEqual(dup_slug.status, "skip_duplicate_slug")
+
+    def test_validate_photo_only_update_row(self) -> None:
+        clean_update = validate_and_parse_row(
+            _base_row(
+                **{
+                    "New or Update": "Update",
+                    "Recipe Type": "",
+                    "Recipe Tags": "",
+                    "Ingredients - Meat": "",
+                    "Ingredients - Veggie": "",
+                    "Ingredients - Fruit": "",
+                    "Ingredients - Other": "",
+                    "Instructions": "",
+                }
+            ),
+            trusted_emails={"cook@example.com"},
+            existing_slugs={"pho-bo"},
+        )
+        self.assertEqual(clean_update.status, "parsed_photo_update")
+        assert clean_update.photo_update is not None
+        self.assertEqual(clean_update.photo_update.slug, "pho-bo")
+        self.assertFalse(clean_update.photo_update.has_ignored_text_fields)
+
+        text_ignored_update = validate_and_parse_row(
+            _base_row(**{"New or Update": "Update"}),
+            trusted_emails={"cook@example.com"},
+            existing_slugs={"pho-bo"},
+        )
+        self.assertEqual(text_ignored_update.status, "parsed_photo_update")
+        assert text_ignored_update.photo_update is not None
+        self.assertTrue(text_ignored_update.photo_update.has_ignored_text_fields)
 
 
 if __name__ == "__main__":

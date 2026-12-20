@@ -6,8 +6,8 @@
 
 In manual terms, the workflow behaves like an inbox processor:
 1. **Inputs:** Reads pending rows from the `Form Responses 1` tab (12 expected columns) and fetches any referenced photos from Google Drive.
-2. **Checks & Transformations:** Filters submissions by a trusted `Email Address` allowlist, accepts `New` entries only, generates a canonical URL/folder slug (`slugify_recipe_title`), skips slugs that already exist in MotherDuck, normalizes tags/ingredients/instructions (stripping pasted `- ` / `* ` / `1. ` prefixes), and converts valid photos to resized `.webp` images (`1600px` max long edge, quality `82`) with EXIF/GPS metadata removed.
-3. **Outputs:** Inserts each valid recipe atomically across 4 MotherDuck tables (`recipes`, `tags`, `ingredients`, `instructions`), writes `.webp` files to `public/images/<slug>/1.webp`, `2.webp`, ..., and appends audit entries to `"Added to DB"` or `"Skipped / Errors"`.
+2. **Checks & Transformations:** Filters submissions by a trusted `Email Address` allowlist; for `New` entries, generates a canonical slug (`slugify_recipe_title`), skips duplicates already in MotherDuck, normalizes tags/ingredients/instructions (stripping pasted `- ` / `* ` / `1. ` prefixes), and converts valid photos to resized `.webp` images (`1600px` max long edge, quality `82`) with EXIF/GPS metadata removed. For `Update` entries, verifies the recipe already exists in MotherDuck and appends `'Photo(s)'` as the next `<n>.webp` files without modifying MotherDuck text tables.
+3. **Outputs:** Inserts each new recipe atomically across 4 MotherDuck tables (`recipes`, `tags`, `ingredients`, `instructions`), writes/appends `.webp` files to `public/images/<slug>/1.webp`, `2.webp`, ..., and appends audit entries to `"Added to DB"` or `"Skipped / Errors"`.
 4. **Post-Processing & Manual Steps:** Deletes processed rows bottom-up from `Form Responses 1` after logging, flags missing/corrupt photos as warnings without blocking the recipe, audits `public/images/` for orphaned `<slug>/` folders, loose files, empty folders, and non-`<n>.webp` entries (kept for manual cleanup, emitting `::warning::` annotations in GitHub Actions), and leaves `youtube` empty (`""`) for manual entry in MotherDuck.
 
 ---
@@ -77,6 +77,22 @@ In manual terms, the workflow behaves like an inbox processor:
 python -m scripts.intake
 ```
 
+**Add photos to an existing recipe via Google Form / Sheet (photo-only `Update`):**
+1. Submit the Google Form with `New or Update` set to `Update`.
+2. Enter the existing `Recipe Name` (must match an existing recipe in MotherDuck by canonical slug) and attach one or more Drive links in `Photo(s)`.
+3. Leave `Recipe Type`, `Recipe Tags`, `Ingredients - *`, and `Instructions` blank (any non-photo fields entered in `Update` mode are ignored, and a warning is logged).
+4. On the next `python -m scripts.intake` run, photos are converted and appended after the highest existing `<n>.webp` index under `public/images/<slug>/`, logged to `"Added to DB"` (`Photo-only Update`), and removed from `Form Responses 1`.
+
+**Add photos to an existing recipe on a local computer (`add_photo`):**
+```powershell
+# Accepts either a recipe slug or a full recipe title
+.\.venv\Scripts\python.exe -m scripts.intake.add_photo "banh-flan-ca-phe" path\to\photo1.jpg path\to\photo2.heic
+
+# Preview destination filenames without writing
+.\.venv\Scripts\python.exe -m scripts.intake.add_photo "Banh Flan Ca Phe" path\to\photo1.jpg --dry-run
+```
+Then review and commit the generated `public/images/<slug>/<n>.webp` files to `dev` and merge to `main`.
+
 **Run unit tests (uses in-memory DBs and mock Sheets/Drive):**
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests/intake -v
@@ -95,6 +111,16 @@ python -m scripts.intake
 | `--db` | No | `$MOTHERDUCK_DB` or `"md:recipes"` | MotherDuck/DuckDB target URI. |
 | `--images-root` | No | `public/images` | Root directory for `<slug>/<n>.webp` outputs and orphan checks. |
 | `--dry-run` | No | `False` | Parses and validates rows (and audits `public/images/`) without DB, Sheet, or file writes. |
+| `-h`, `--help` | No | — | Prints CLI usage and exits `0`. |
+
+### CLI Flags (`python -m scripts.intake.add_photo`)
+
+| Argument / Flag | Required | Default | Behavior |
+| :--- | :--- | :--- | :--- |
+| `recipe` | Yes | — | Recipe slug (e.g., `banh-flan-ca-phe`) or title (normalized via `slugify_recipe_title`). |
+| `photos` | Yes | — | One or more local image file paths (`.jpg`, `.png`, `.heic`, `.webp`, etc.). |
+| `--images-root` | No | `public/images` | Output root for per-slug `<n>.webp` folders. |
+| `--dry-run` | No | `False` | Validates inputs and prints planned `<n>.webp` destination paths without writing. |
 | `-h`, `--help` | No | — | Prints CLI usage and exits `0`. |
 
 ### Environment Variables
@@ -123,9 +149,9 @@ python -m scripts.intake
 ## 6. Errors, Edge Cases & Recovery
 
 - **Missing `TRUSTED_SUBMITTER_EMAILS`:** Logs a warning and skips every row as `skip_invalid_email` into `"Skipped / Errors"`. Set the allowlist and re-submit or restore rows to re-process.
-- **Row skipped (`Duplicate Slug`, `Update Not Supported`, `Invalid Email`, `Invalid Recipe`):** Logged to `"Skipped / Errors"` with timestamp and reason, then deleted from `Form Responses 1`. To retry after fixing data, delete the entry from `"Skipped / Errors"` (if re-entered in `Form Responses 1`) or submit a fresh Form entry.
+- **Row skipped (`Duplicate Slug`, `Recipe Not Found`, `Update Requires Photos`, `Unsupported Mode`, `Invalid Email`, `Invalid Recipe`):** Logged to `"Skipped / Errors"` with timestamp and reason, then deleted from `Form Responses 1`. To retry after fixing data, delete the entry from `"Skipped / Errors"` (if re-entered in `Form Responses 1`) or submit a fresh Form entry.
 - **Database insert failure (`exit 1`):** `insert_recipe_atomic` rolls back the 4-table transaction (`BEGIN`/`ROLLBACK`) and **leaves the row in `Form Responses 1`** so the next run retries it cleanly.
-- **Photo download, decode, or ref error:** Logs a warning to output and `"Added to DB"` (`Warnings` column), skips only the bad photo, and **still ingests the recipe** (enforce limits: `<= 25 MiB` raw payload, `<= 40,000,000` pixels). Add missing `.webp` photos manually under `public/images/<slug>/` if needed.
+- **Photo download, decode, or ref error:** Logs a warning to output and `"Added to DB"` (`Warnings` column), skips only the bad photo, and **still ingests new recipes** (for photo-only `Update` rows where *all* photos fail, the row is logged to `"Skipped / Errors"` instead). Enforce limits: `<= 25 MiB` raw payload, `<= 40,000,000` pixels. Add missing `.webp` photos anytime via photo-only `Update` or `python -m scripts.intake.add_photo`.
 - **Unlinked or non-conforming `public/images/` assets:** `audit_images_root()` warns on orphaned `<slug>/` folders not in MotherDuck, loose files directly under `public/images/`, empty `<slug>/` folders, and entries inside `<slug>/` not matching `<n>.webp` (emitting `::warning::` annotations when `GITHUB_ACTIONS=true`). Assets are **not** auto-deleted and should be cleaned up manually.
 - **Google Sheets formula safety:** Log appends use `valueInputOption="RAW"` so user-supplied values starting with `=`, `+`, `-`, or `@` are stored literally.
 
@@ -133,7 +159,7 @@ python -m scripts.intake
 
 ## 7. References
 
-- Entrypoint & CLI: [intake/__main__.py](intake/__main__.py), [intake/cli.py](intake/cli.py)
+- Entrypoint & CLI: [intake/__main__.py](intake/__main__.py), [intake/cli.py](intake/cli.py), [intake/add_photo.py](intake/add_photo.py)
 - Parsing & Slugification: [intake/parser.py](intake/parser.py), [intake/slugify.py](intake/slugify.py)
 - Persistence & Images: [intake/db.py](intake/db.py), [intake/images.py](intake/images.py), [intake/sheets_drive.py](intake/sheets_drive.py)
 - Astro Slug Parity: [../src/lib/recipes.ts](../src/lib/recipes.ts) (`slugifyRecipeTitle`)

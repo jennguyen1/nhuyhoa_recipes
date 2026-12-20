@@ -56,12 +56,25 @@ class ParsedRecipe:
 
 
 @dataclass(frozen=True)
+class ParsedPhotoUpdate:
+    """Photo-only addition for an existing MotherDuck recipe."""
+
+    timestamp: str
+    recipe: str
+    slug: str
+    photo_file_ids: tuple[str, ...]
+    invalid_photo_refs: tuple[str, ...] = ()
+    has_ignored_text_fields: bool = False
+
+
+@dataclass(frozen=True)
 class RowParseResult:
     """Outcome of validating and parsing one Form Responses row."""
 
-    status: str  # "parsed" | "skip_invalid_email" | "skip_update_not_supported" | "skip_invalid_recipe" | "skip_duplicate_slug"
+    status: str  # "parsed" | "parsed_photo_update" | "skip_*"
     reason: str = ""
     recipe: ParsedRecipe | None = None
+    photo_update: ParsedPhotoUpdate | None = None
 
 
 def _clean_str(value: object) -> str:
@@ -167,12 +180,64 @@ def parse_drive_file_ids(raw: object) -> tuple[tuple[str, ...], tuple[str, ...]]
     return tuple(file_ids), tuple(invalid)
 
 
+_TEXT_UPDATE_COLUMNS: tuple[str, ...] = (
+    "Recipe Type",
+    "Recipe Tags",
+    "Ingredients - Meat",
+    "Ingredients - Veggie",
+    "Ingredients - Fruit",
+    "Ingredients - Other",
+    "Instructions",
+)
+
+
+def _validate_photo_update_row(
+    row: Mapping[str, object],
+    recipe_name: str,
+    slug: str,
+    existing_slugs: set[str],
+) -> RowParseResult:
+    if slug not in existing_slugs:
+        return RowParseResult(
+            status="skip_recipe_not_found",
+            reason=f"Cannot update '{slug}': recipe does not exist in database.",
+        )
+
+    photo_ids, invalid_photo_refs = parse_drive_file_ids(row.get("Photo(s)"))
+    if not photo_ids:
+        detail = (
+            f" Invalid photo refs: {', '.join(invalid_photo_refs)}."
+            if invalid_photo_refs
+            else ""
+        )
+        return RowParseResult(
+            status="skip_update_requires_photos",
+            reason=(
+                "Update mode currently supports photo additions only; "
+                f"provide at least one valid Drive link in 'Photo(s)'.{detail}"
+            ),
+        )
+
+    has_ignored_text_fields = any(_clean_str(row.get(col)) for col in _TEXT_UPDATE_COLUMNS)
+    return RowParseResult(
+        status="parsed_photo_update",
+        photo_update=ParsedPhotoUpdate(
+            timestamp=_clean_str(row.get("Timestamp")),
+            recipe=recipe_name,
+            slug=slug,
+            photo_file_ids=photo_ids,
+            invalid_photo_refs=invalid_photo_refs,
+            has_ignored_text_fields=has_ignored_text_fields,
+        ),
+    )
+
+
 def validate_and_parse_row(
     row: Mapping[str, object],
     trusted_emails: set[str],
     existing_slugs: set[str],
 ) -> RowParseResult:
-    """Validate gate rules and reshape one Sheet row into a `ParsedRecipe`."""
+    """Validate gate rules and reshape one Sheet row into a recipe or photo update."""
     email = _clean_str(row.get("Email Address")).lower()
     if not email or email not in trusted_emails:
         return RowParseResult(
@@ -180,11 +245,14 @@ def validate_and_parse_row(
             reason="Email Address is missing or not in trusted allowlist.",
         )
 
-    mode = _clean_str(row.get("New or Update"))
-    if mode.lower() != "new":
+    mode = _clean_str(row.get("New or Update")).lower()
+    if mode not in ("new", "update"):
         return RowParseResult(
-            status="skip_update_not_supported",
-            reason=f"New or Update is {mode!r}; only 'New' submissions are supported.",
+            status="skip_unsupported_mode",
+            reason=(
+                f"New or Update is {_clean_str(row.get('New or Update'))!r}; "
+                "expected 'New' or 'Update'."
+            ),
         )
 
     recipe_name = _clean_str(row.get("Recipe Name"))
@@ -200,6 +268,9 @@ def validate_and_parse_row(
             status="skip_invalid_recipe",
             reason="Recipe Name produces an empty slug.",
         )
+
+    if mode == "update":
+        return _validate_photo_update_row(row, recipe_name, slug, existing_slugs)
 
     if slug in existing_slugs:
         return RowParseResult(

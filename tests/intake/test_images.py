@@ -10,7 +10,9 @@ from PIL import Image
 from scripts.intake.images import (
     audit_images_root,
     ingest_recipe_photos,
+    next_image_index,
     process_image_bytes,
+    save_local_recipe_photos,
 )
 
 
@@ -106,6 +108,34 @@ class ImageTests(unittest.TestCase):
             self.assertEqual(audit.loose_files, [])
             self.assertEqual(audit.empty_dirs, [])
             self.assertEqual(audit.non_conforming_entries, [])
+
+    def test_ingest_and_local_photos_append_after_existing_index(self) -> None:
+        valid_jpeg = _make_jpeg_with_exif(600, 400, orientation=1)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            target_dir = root / "pho-bo"
+            target_dir.mkdir()
+            (target_dir / "1.webp").write_bytes(b"existing-1")
+            self.assertEqual(next_image_index(target_dir), 2)
+
+            saved, warnings = ingest_recipe_photos(
+                "pho-bo",
+                ["id-a"],
+                lambda _fid: valid_jpeg,
+                root,
+            )
+            self.assertEqual(warnings, [])
+            self.assertEqual([p.name for p in saved], ["2.webp"])
+
+            local_src = root / "source.jpg"
+            local_src.write_bytes(valid_jpeg)
+            planned = save_local_recipe_photos("pho-bo", [local_src], root, dry_run=True)
+            self.assertEqual([p.name for p in planned], ["3.webp"])
+            self.assertFalse(planned[0].exists())
+
+            written = save_local_recipe_photos("pho-bo", [local_src], root)
+            self.assertEqual([p.name for p in written], ["3.webp"])
+            self.assertTrue(written[0].exists())
 
 
 if __name__ == "__main__":

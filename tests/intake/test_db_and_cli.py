@@ -10,7 +10,9 @@ from pathlib import Path
 from unittest import mock
 
 import duckdb
+from PIL import Image
 
+from scripts.intake.add_photo import main as add_photo_main
 from scripts.intake.cli import run_intake
 from scripts.intake.db import (
     fetch_existing_slugs,
@@ -341,6 +343,81 @@ class DbAndCliTests(unittest.TestCase):
                 self.assertIn("::warning::Orphaned image directory", out)
                 self.assertIn("::warning::Loose file directly in images root", out)
                 self.assertIn("::warning::Non-conforming entry inside recipe image directory", out)
+        finally:
+            conn.close()
+
+    def test_run_intake_photo_only_update_and_add_photo_cli(self) -> None:
+        conn = _create_test_db()
+        try:
+            conn.execute(
+                "INSERT INTO recipes (recipe, meal_type, youtube) VALUES (?, ?, ?)",
+                ["Bánh Flan Cà Phê", "dessert", ""],
+            )
+            buf = io.BytesIO()
+            Image.new("RGB", (300, 200), color=(200, 140, 80)).save(buf, format="JPEG")
+            valid_jpeg = buf.getvalue()
+
+            rows = [
+                SheetRow(
+                    row_number=2,
+                    values={
+                        "Timestamp": "t-update",
+                        "Email Address": "cook@example.com",
+                        "New or Update": "Update",
+                        "Recipe Name": "Bánh Flan Cà Phê",
+                        "Recipe Type": "",
+                        "Recipe Tags": "",
+                        "Photo(s)": "https://drive.google.com/open?id=PHOTO_ID_1234567890",
+                        "Ingredients - Meat": "",
+                        "Ingredients - Veggie": "",
+                        "Ingredients - Fruit": "",
+                        "Ingredients - Other": "",
+                        "Instructions": "",
+                    },
+                )
+            ]
+            workspace = FakeWorkspace(
+                rows,
+                files={"PHOTO_ID_1234567890": valid_jpeg},
+            )
+            with tempfile.TemporaryDirectory() as tmp:
+                images_root = Path(tmp) / "images"
+                summary = run_intake(
+                    workspace=workspace,
+                    db_conn=conn,
+                    images_root=images_root,
+                    trusted_emails={"cook@example.com"},
+                    dry_run=False,
+                )
+
+                self.assertEqual(summary.added, [])
+                self.assertEqual(summary.photos_updated, ["Bánh Flan Cà Phê"])
+                self.assertEqual(summary.skipped, [])
+                self.assertEqual(summary.errors, [])
+                self.assertEqual(workspace.deleted_rows, [2])
+                self.assertEqual(
+                    workspace.appended[ADDED_TAB][0][4],
+                    "Photo-only Update",
+                )
+                first_photo = images_root / "banh-flan-ca-phe" / "1.webp"
+                self.assertTrue(first_photo.exists())
+
+                local_src = Path(tmp) / "extra.jpg"
+                local_src.write_bytes(valid_jpeg)
+                stdout = io.StringIO()
+                with contextlib.redirect_stdout(stdout):
+                    exit_code = add_photo_main(
+                        [
+                            "Bánh Flan Cà Phê",
+                            str(local_src),
+                            "--images-root",
+                            str(images_root),
+                        ]
+                    )
+                self.assertEqual(exit_code, 0)
+                second_photo = images_root / "banh-flan-ca-phe" / "2.webp"
+                self.assertTrue(second_photo.exists())
+                self.assertIn("2.webp", stdout.getvalue())
         finally:
             conn.close()
 

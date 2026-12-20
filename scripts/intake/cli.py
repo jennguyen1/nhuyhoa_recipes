@@ -16,7 +16,7 @@ from .db import (
     insert_recipe_atomic,
 )
 from .images import audit_images_root, ingest_recipe_photos
-from .parser import load_trusted_emails, validate_and_parse_row
+from .parser import ParsedPhotoUpdate, load_trusted_emails, validate_and_parse_row
 from .sheets_drive import (
     ADDED_HEADERS,
     ADDED_TAB,
@@ -60,11 +60,80 @@ class IntakeSummary:
     """Counters and warnings produced by one intake run."""
 
     added: list[str] = field(default_factory=list)
+    photos_updated: list[str] = field(default_factory=list)
     skipped: list[tuple[str, str]] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     deleted_rows: list[int] = field(default_factory=list)
     orphaned_image_dirs: list[Path] = field(default_factory=list)
+
+
+def _process_photo_update_row(
+    *,
+    photo_update: ParsedPhotoUpdate,
+    row_number: int,
+    ts: str,
+    email: str,
+    mode: str,
+    recipe_name: str,
+    now_iso: str,
+    dry_run: bool,
+    workspace: IntakeWorkspaceClient,
+    images_root: Path,
+    summary: IntakeSummary,
+    added_log_rows: list[list[str]],
+    skipped_log_rows: list[list[str]],
+    rows_to_delete: list[int],
+) -> None:
+    row_warnings: list[str] = [
+        f"Ignored invalid photo ref '{ref}' for '{photo_update.slug}'."
+        for ref in photo_update.invalid_photo_refs
+    ]
+    if photo_update.has_ignored_text_fields:
+        row_warnings.append(
+            f"Non-photo fields ignored in photo-only Update mode for '{photo_update.slug}'."
+        )
+
+    if dry_run:
+        for warn in row_warnings:
+            _emit_warning(warn)
+            summary.warnings.append(warn)
+        summary.photos_updated.append(photo_update.recipe)
+        return
+
+    saved_paths, photo_warnings = ingest_recipe_photos(
+        photo_update.slug,
+        photo_update.photo_file_ids,
+        workspace.download_drive_file,
+        images_root,
+    )
+    row_warnings.extend(photo_warnings)
+
+    for warn in row_warnings:
+        _emit_warning(warn)
+        summary.warnings.append(warn)
+
+    if not saved_paths:
+        reason = (
+            " | ".join(row_warnings)
+            or "No valid photos saved in photo-only Update."
+        )
+        summary.skipped.append((recipe_name, reason))
+        skipped_log_rows.append([ts, email, mode, recipe_name, reason, now_iso])
+        rows_to_delete.append(row_number)
+        return
+
+    summary.photos_updated.append(photo_update.recipe)
+    added_log_rows.append(
+        [
+            photo_update.timestamp,
+            photo_update.recipe,
+            photo_update.slug,
+            now_iso,
+            " | ".join(["Photo-only Update", *row_warnings]),
+        ]
+    )
+    rows_to_delete.append(row_number)
 
 
 def run_intake(
@@ -107,6 +176,25 @@ def run_intake(
             continue
 
         parsed_result = validate_and_parse_row(vals, trusted_emails, existing_slugs)
+        if parsed_result.status == "parsed_photo_update" and parsed_result.photo_update is not None:
+            _process_photo_update_row(
+                photo_update=parsed_result.photo_update,
+                row_number=row.row_number,
+                ts=ts,
+                email=email,
+                mode=mode,
+                recipe_name=recipe_name,
+                now_iso=now_iso,
+                dry_run=dry_run,
+                workspace=workspace,
+                images_root=images_root,
+                summary=summary,
+                added_log_rows=added_log_rows,
+                skipped_log_rows=skipped_log_rows,
+                rows_to_delete=rows_to_delete,
+            )
+            continue
+
         if parsed_result.status != "parsed" or parsed_result.recipe is None:
             logger.warning(
                 "Skipping row %s (%s): %s",
@@ -269,8 +357,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         db_conn.close()
 
     logger.info(
-        "Intake complete: added=%d skipped=%d warnings=%d errors=%d",
+        "Intake complete: added=%d photos_updated=%d skipped=%d warnings=%d errors=%d",
         len(summary.added),
+        len(summary.photos_updated),
         len(summary.skipped),
         len(summary.warnings),
         len(summary.errors),
