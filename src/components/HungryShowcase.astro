@@ -1,0 +1,34 @@
+---
+import { withBase } from '../lib/paths';
+
+interface Props {
+  eyebrow: string;
+  heading: string;
+  message: string;
+}
+
+const { eyebrow, heading, message } = Astro.props;
+---
+
+<section class="hungry-card">
+  <div class="hungry-copy">
+    <span class="hero-eyebrow">{eyebrow}</span>
+    <h1>{heading}</h1>
+    <p>{message}</p>
+
+    <div class="hungry-actions">
+      <a href={withBase('/')} class="btn btn-primary">Browse All Recipes &rarr;</a>
+      <a href={withBase('/tags')} class="btn">Explore Tags</a>
+    </div>
+  </div>
+
+  <div class="hungry-media">
+    <img
+      src={withBase('/scary.gif')}
+      width="442"
+      height="750"
+      alt="HUNGRY? LET'S EAT!"
+      class="hungry-gif"
+    />
+  </div>
+</section>
