@@ -68,11 +68,8 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
           <input id="export-unchecked-only" type="checkbox" checked />
           <span>Export unchecked only</span>
         </label>
-        <button id="copy-notes-btn" type="button" class="btn btn-sm btn-soft">
-          Copy for Notes
-        </button>
-        <button id="share-notes-btn" type="button" class="btn btn-sm btn-soft" hidden>
-          Share
+        <button id="copy-shopping-btn" type="button" class="btn btn-sm btn-soft">
+          Copy
         </button>
         <button id="reset-shopping-btn" type="button" class="btn btn-sm">
           Uncheck All
@@ -129,8 +126,7 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
     const exportUncheckedEl = document.getElementById(
       'export-unchecked-only'
     ) as HTMLInputElement | null;
-    const copyNotesBtn = document.getElementById('copy-notes-btn') as HTMLButtonElement | null;
-    const shareNotesBtn = document.getElementById('share-notes-btn') as HTMLButtonElement | null;
+    const copyShoppingBtn = document.getElementById('copy-shopping-btn') as HTMLButtonElement | null;
     const exportStatusEl = document.getElementById('shopping-export-status');
 
     interface AggregatedItem {
@@ -209,27 +205,27 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
       return groups;
     }
 
-    function buildNotesExportText(): string {
+    function buildExportText(): string {
       const onlyUnchecked = exportUncheckedEl?.checked ?? true;
       const groups = getGroupedShoppingItems();
-      const sections: string[] = [];
+      const lines: string[] = [];
 
       for (const group of groups) {
         const items = onlyUnchecked
           ? group.items.filter((item) => !item.checked)
           : group.items;
-        if (items.length === 0) continue;
-
-        sections.push(`${group.label.toUpperCase()}\n${items.map((i) => i.name).join('\n')}`);
+        for (const item of items) {
+          lines.push(item.name);
+        }
       }
 
-      return sections.join('\n\n');
+      return lines.join('\n');
     }
 
-    function updateExportButtons() {
-      const hasExportableItems = buildNotesExportText().length > 0;
-      if (copyNotesBtn) copyNotesBtn.disabled = !hasExportableItems;
-      if (shareNotesBtn) shareNotesBtn.disabled = !hasExportableItems;
+    function updateExportButton() {
+      if (copyShoppingBtn) {
+        copyShoppingBtn.disabled = buildExportText().length === 0;
+      }
     }
 
     async function copyText(text: string): Promise<boolean> {
@@ -377,7 +373,7 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
           'Add recipes above or from any recipe card to generate your categorized shopping list.'
         );
         shoppingContainer.appendChild(empty);
-        updateExportButtons();
+        updateExportButton();
         return;
       }
 
@@ -399,7 +395,7 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
           checkbox.addEventListener('change', () => {
             setShoppingItemChecked(item.itemKey, checkbox.checked);
             checkLabel.classList.toggle('is-checked', checkbox.checked);
-            updateExportButtons();
+            updateExportButton();
           });
 
           const textWrap = createEl('span', 'check-text');
@@ -423,7 +419,7 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
       }
 
       shoppingContainer.appendChild(grid);
-      updateExportButtons();
+      updateExportButton();
     }
 
     function renderAll() {
@@ -451,38 +447,17 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
       renderShoppingList();
     });
 
-    exportUncheckedEl?.addEventListener('change', updateExportButtons);
+    exportUncheckedEl?.addEventListener('change', updateExportButton);
 
-    copyNotesBtn?.addEventListener('click', async () => {
-      const text = buildNotesExportText();
+    copyShoppingBtn?.addEventListener('click', async () => {
+      const text = buildExportText();
       if (!text) {
         showExportStatus('No items to copy.');
         return;
       }
       const ok = await copyText(text);
-      showExportStatus(ok ? 'Copied for Apple Notes!' : 'Could not copy automatically.');
+      showExportStatus(ok ? 'Copied!' : 'Could not copy automatically.');
     });
-
-    if (shareNotesBtn && typeof navigator.share === 'function') {
-      shareNotesBtn.hidden = false;
-      shareNotesBtn.addEventListener('click', async () => {
-        const text = buildNotesExportText();
-        if (!text) {
-          showExportStatus('No items to share.');
-          return;
-        }
-        try {
-          await navigator.share?.({
-            title: 'Shopping List',
-            text,
-          });
-          showExportStatus('Shared!');
-        } catch (err) {
-          if (err instanceof DOMException && err.name === 'AbortError') return;
-          showExportStatus('Could not open share sheet.');
-        }
-      });
-    }
 
     window.addEventListener('nhuyhoa:state-change', renderAll);
     window.addEventListener('storage', renderAll);
