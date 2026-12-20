@@ -1,4 +1,4 @@
-"""Local CLI helper to convert and append or replace photos for an existing recipe."""
+"""Local CLI helper to convert, append, replace, or delete recipe photos."""
 
 from __future__ import annotations
 
@@ -7,17 +7,17 @@ import sys
 from pathlib import Path
 from typing import Sequence
 
-from .images import apply_local_recipe_photos
+from .images import apply_local_recipe_photos, delete_local_recipe_photo
 from .slugify import slugify_recipe_title
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Convert local image files to `public/images/<slug>/<n>.webp`."""
+    """Convert, append, replace, or delete `public/images/<slug>/<n>.webp` photos."""
     parser = argparse.ArgumentParser(
         prog="python -m scripts.intake.add_photo",
         description=(
-            "Convert local photo(s) to EXIF-stripped WebP and append or replace them "
-            "under public/images/<slug>/<n>.webp for an existing recipe."
+            "Convert local photo(s) to EXIF-stripped WebP and append, replace, or delete "
+            "them under public/images/<slug>/<n>.webp for an existing recipe."
         ),
     )
     parser.add_argument(
@@ -26,9 +26,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument(
         "photos",
-        nargs="+",
+        nargs="*",
         type=Path,
-        help="One or more local image files (.jpg, .png, .heic, .webp, etc.).",
+        help="One or more local image files (.jpg, .png, .heic, .webp, etc.); omit with --delete-slot.",
     )
     parser.add_argument(
         "--images-root",
@@ -48,6 +48,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         action="store_true",
         help="Replace all existing <n>.webp photos (1..k) and remove trailing slots (>k).",
     )
+    mode_group.add_argument(
+        "--delete-slot",
+        type=int,
+        default=None,
+        help="Delete existing <N>.webp slot, renumber higher slots down, and prune empty slug dir.",
+    )
     parser.add_argument(
         "--rotate",
         type=int,
@@ -66,16 +72,32 @@ def main(argv: Sequence[str] | None = None) -> int:
     if not slug:
         parser.error("Recipe argument produced an empty slug.")
 
+    if args.delete_slot is not None:
+        if args.photos:
+            parser.error("--delete-slot does not take photo file arguments.")
+        if args.rotate != 0:
+            parser.error("--rotate cannot be used with --delete-slot.")
+    elif not args.photos:
+        parser.error("Provide at least one photo file (or use --delete-slot).")
+
     try:
-        result = apply_local_recipe_photos(
-            slug,
-            args.photos,
-            args.images_root,
-            slot=args.slot,
-            replace_all=args.replace_all,
-            rotate_cw=args.rotate,
-            dry_run=args.dry_run,
-        )
+        if args.delete_slot is not None:
+            result = delete_local_recipe_photo(
+                slug,
+                args.delete_slot,
+                args.images_root,
+                dry_run=args.dry_run,
+            )
+        else:
+            result = apply_local_recipe_photos(
+                slug,
+                args.photos,
+                args.images_root,
+                slot=args.slot,
+                replace_all=args.replace_all,
+                rotate_cw=args.rotate,
+                dry_run=args.dry_run,
+            )
     except Exception as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
@@ -91,6 +113,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     for rem_path in result.removed_paths:
         label = "Planned remove" if args.dry_run else "Removed"
         print(f"{label} {rem_path}")
+
+    for src_path, dst_path in result.renamed_paths:
+        label = "Planned rename" if args.dry_run else "Renamed"
+        print(f"{label} {src_path} -> {dst_path}")
+
+    if result.removed_dir is not None:
+        label = "Planned remove empty dir" if args.dry_run else "Removed empty dir"
+        print(f"{label} {result.removed_dir}")
     return 0
 
 

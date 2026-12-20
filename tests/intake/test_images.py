@@ -13,6 +13,7 @@ from scripts.intake import add_photo
 from scripts.intake.images import (
     apply_local_recipe_photos,
     audit_images_root,
+    delete_local_recipe_photo,
     ingest_recipe_photos,
     next_image_index,
     process_image_bytes,
@@ -343,6 +344,78 @@ class ImageTests(unittest.TestCase):
             self.assertIn("Removed ", out_rep.getvalue())
             with Image.open(root / "pho-bo" / "1.webp") as img:
                 self.assertEqual(img.size, (50, 80))
+
+    def test_delete_slot_renumbers_remaining_and_prunes_empty_dir(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src_1 = root / "s1.jpg"
+            src_2 = root / "s2.jpg"
+            src_3 = root / "s3.jpg"
+            src_1.write_bytes(_make_jpeg_with_exif(100, 80, orientation=1, color=(10, 20, 200)))
+            src_2.write_bytes(_make_jpeg_with_exif(100, 80, orientation=1, color=(200, 10, 10)))
+            src_3.write_bytes(_make_jpeg_with_exif(100, 80, orientation=1, color=(10, 200, 10)))
+
+            save_local_recipe_photos("bun-bo", [src_1, src_2, src_3], root)
+            bytes_1 = (root / "bun-bo" / "1.webp").read_bytes()
+            bytes_3 = (root / "bun-bo" / "3.webp").read_bytes()
+
+            dry = delete_local_recipe_photo("bun-bo", 2, root, dry_run=True)
+            self.assertEqual([p.name for p in dry.removed_paths], ["2.webp"])
+            self.assertEqual([(a.name, b.name) for a, b in dry.renamed_paths], [("3.webp", "2.webp")])
+            self.assertIsNone(dry.removed_dir)
+            self.assertTrue((root / "bun-bo" / "3.webp").exists())
+
+            out_del = io.StringIO()
+            with contextlib.redirect_stdout(out_del):
+                rc = add_photo.main(
+                    ["bun-bo", "--images-root", str(root), "--delete-slot", "2"]
+                )
+            self.assertEqual(rc, 0)
+            self.assertIn("Removed ", out_del.getvalue())
+            self.assertIn("Renamed ", out_del.getvalue())
+            self.assertEqual((root / "bun-bo" / "1.webp").read_bytes(), bytes_1)
+            self.assertEqual((root / "bun-bo" / "2.webp").read_bytes(), bytes_3)
+            self.assertFalse((root / "bun-bo" / "3.webp").exists())
+
+            # Delete slot 2 -> leaves only 1.webp; then dry-run & delete slot 1 removes empty dir
+            delete_local_recipe_photo("bun-bo", 2, root)
+            dry_last = delete_local_recipe_photo("bun-bo", 1, root, dry_run=True)
+            self.assertEqual(dry_last.removed_dir, root / "bun-bo")
+            self.assertTrue((root / "bun-bo").is_dir())
+
+            out_last = io.StringIO()
+            with contextlib.redirect_stdout(out_last):
+                rc = add_photo.main(
+                    ["bun-bo", "--images-root", str(root), "--delete-slot", "1"]
+                )
+            self.assertEqual(rc, 0)
+            self.assertIn("Removed empty dir ", out_last.getvalue())
+            self.assertFalse((root / "bun-bo").exists())
+
+    def test_delete_slot_preserves_dir_with_non_canonical_files_and_validates(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            src_1 = root / "s1.jpg"
+            src_1.write_bytes(_make_jpeg_with_exif(100, 80, orientation=1))
+            save_local_recipe_photos("cha-gio", [src_1], root)
+            notes = root / "cha-gio" / "notes.txt"
+            notes.write_text("keep", encoding="utf-8")
+
+            res = delete_local_recipe_photo("cha-gio", 1, root)
+            self.assertIsNone(res.removed_dir)
+            self.assertTrue(notes.exists())
+            self.assertFalse((root / "cha-gio" / "1.webp").exists())
+
+            with self.assertRaises(FileNotFoundError):
+                delete_local_recipe_photo("cha-gio", 1, root)
+            with self.assertRaises(ValueError):
+                delete_local_recipe_photo("cha-gio", 0, root)
+            with self.assertRaises(SystemExit):
+                add_photo.main(["cha-gio", str(src_1), "--delete-slot", "1"])
+            with self.assertRaises(SystemExit):
+                add_photo.main(["cha-gio", "--delete-slot", "1", "--rotate", "90"])
+            with self.assertRaises(SystemExit):
+                add_photo.main(["cha-gio"])
 
 
 if __name__ == "__main__":

@@ -29,11 +29,18 @@ class ImageAuditResult:
 
 @dataclass(frozen=True)
 class LocalPhotoResult:
-    """Result of applying local photo additions or replacements for one recipe."""
+    """Result of applying local photo additions, replacements, or deletions for one recipe."""
 
     saved_paths: list[Path]
     replaced_paths: list[Path]
     removed_paths: list[Path]
+    renamed_paths: tuple[tuple[Path, Path], ...] = ()
+    removed_dir: Path | None = None
+
+
+def _validate_slug(slug: str) -> None:
+    if not re.fullmatch(r"[a-z0-9-]+", slug):
+        raise ValueError(f"Invalid recipe slug: {slug!r}")
 
 
 def process_image_bytes(
@@ -160,8 +167,7 @@ def apply_local_recipe_photos(
     dry_run: bool = False,
 ) -> LocalPhotoResult:
     """Validate, stage, and apply local photo additions or replacements."""
-    if not re.fullmatch(r"[a-z0-9-]+", slug):
-        raise ValueError(f"Invalid recipe slug: {slug!r}")
+    _validate_slug(slug)
     if not source_paths:
         raise ValueError("Provide at least one image file.")
     if slot is not None and replace_all:
@@ -276,6 +282,67 @@ def save_local_recipe_photos(
         rotate_cw=rotate_cw,
         dry_run=dry_run,
     ).saved_paths
+
+
+def delete_local_recipe_photo(
+    slug: str,
+    slot: int,
+    images_root: Path,
+    *,
+    dry_run: bool = False,
+) -> LocalPhotoResult:
+    """Delete `<slot>.webp`, renumber higher slots down, and remove empty slug dir."""
+    _validate_slug(slug)
+    if slot < 1:
+        raise ValueError(f"Slot must be >= 1 (got {slot}).")
+
+    target_dir = images_root / slug
+    slot_path = target_dir / f"{slot}.webp"
+    if not slot_path.is_file():
+        raise FileNotFoundError(
+            f"Slot {slot} does not exist for '{slug}': {slot_path}"
+        )
+
+    existing_entries = _canonical_webp_files(target_dir)
+    remaining = [path for idx, path in existing_entries if idx != slot]
+    target_paths = [
+        target_dir / f"{new_idx}.webp"
+        for new_idx in range(1, len(remaining) + 1)
+    ]
+    renamed_paths = tuple(
+        (src, dst) for src, dst in zip(remaining, target_paths) if src != dst
+    )
+    will_be_empty_dir = not remaining and all(
+        entry == slot_path for entry in target_dir.iterdir()
+    )
+    removed_dir = target_dir if will_be_empty_dir else None
+
+    if dry_run:
+        return LocalPhotoResult(
+            saved_paths=[],
+            replaced_paths=[],
+            removed_paths=[slot_path],
+            renamed_paths=renamed_paths,
+            removed_dir=removed_dir,
+        )
+
+    slot_path.unlink()
+    for src_path, dst_path in renamed_paths:
+        src_path.replace(dst_path)
+
+    if not any(target_dir.iterdir()):
+        target_dir.rmdir()
+        removed_dir = target_dir
+    else:
+        removed_dir = None
+
+    return LocalPhotoResult(
+        saved_paths=[],
+        replaced_paths=[],
+        removed_paths=[slot_path],
+        renamed_paths=renamed_paths,
+        removed_dir=removed_dir,
+    )
 
 
 def audit_images_root(

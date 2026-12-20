@@ -20,7 +20,12 @@ from scripts.intake.db import (
     recipe_exists,
 )
 from scripts.intake.parser import ParsedRecipe
-from scripts.intake.sheets_drive import ADDED_TAB, SKIPPED_TAB, SheetRow
+from scripts.intake.sheets_drive import (
+    ADDED_TAB,
+    SKIPPED_TAB,
+    GoogleWorkspaceClient,
+    SheetRow,
+)
 
 
 def _create_test_db() -> sqlite3.Connection:
@@ -420,6 +425,80 @@ class DbAndCliTests(unittest.TestCase):
                 self.assertIn("2.webp", stdout.getvalue())
         finally:
             conn.close()
+
+    def test_google_workspace_client_raw_append_and_drive_size_mime_guards(self) -> None:
+        client = GoogleWorkspaceClient.__new__(GoogleWorkspaceClient)
+        append_calls: list[dict[str, object]] = []
+
+        class _FakeValues:
+            def append(self, **kwargs):
+                append_calls.append(kwargs)
+                return mock.Mock(execute=lambda: {})
+
+        client._sheets = mock.Mock(
+            spreadsheets=lambda: mock.Mock(values=lambda: _FakeValues())
+        )
+        client.spreadsheet_id = "sheet-123"
+        client.append_rows(ADDED_TAB, [["2026-12-20", "=SUM(A1:A2)", "sum", "now", ""]])
+        self.assertEqual(len(append_calls), 1)
+        self.assertEqual(append_calls[0]["valueInputOption"], "RAW")
+
+        def _make_drive_mock(meta: dict[str, object]):
+            files_resource = mock.Mock()
+            files_resource.get.return_value = mock.Mock(execute=lambda: meta)
+            files_resource.get_media.return_value = mock.Mock()
+            return mock.Mock(files=lambda: files_resource)
+
+        # Reject unsupported non-image mimeType before downloading media
+        client._drive = _make_drive_mock({"mimeType": "video/mp4", "size": "100"})
+        with self.assertRaises(ValueError):
+            client.download_drive_file("vid-1", max_bytes=1024)
+        client._drive.files().get_media.assert_not_called()
+
+        # Reject oversized Drive metadata before downloading media
+        client._drive = _make_drive_mock({"mimeType": "image/jpeg", "size": "2048"})
+        with self.assertRaises(ValueError):
+            client.download_drive_file("big-1", max_bytes=1024)
+        client._drive.files().get_media.assert_not_called()
+
+        # Abort mid-stream if chunked bytes exceed max_bytes despite missing metadata size
+        client._drive = _make_drive_mock({"mimeType": "application/octet-stream", "size": ""})
+        seen_chunksizes: list[int | None] = []
+
+        class _OversizeDownloader:
+            def __init__(self, buf: io.BytesIO, _req, chunksize: int | None = None) -> None:
+                self._buf = buf
+                self._step = 0
+                seen_chunksizes.append(chunksize)
+
+            def next_chunk(self):
+                self._step += 1
+                self._buf.write(b"x" * 600)
+                return None, self._step >= 2
+
+        with mock.patch("googleapiclient.http.MediaIoBaseDownload", _OversizeDownloader):
+            with self.assertRaises(ValueError):
+                client.download_drive_file("stream-big", max_bytes=1024)
+        self.assertEqual(seen_chunksizes, [1024])
+
+        # Allow valid image payload within max_bytes
+        client._drive = _make_drive_mock({"mimeType": "image/jpeg", "size": "12"})
+
+        class _OkDownloader:
+            def __init__(self, buf: io.BytesIO, _req, chunksize: int | None = None) -> None:
+                self._buf = buf
+                seen_chunksizes.append(chunksize)
+
+            def next_chunk(self):
+                self._buf.write(b"hello-pixels")
+                return None, True
+
+        with mock.patch("googleapiclient.http.MediaIoBaseDownload", _OkDownloader):
+            self.assertEqual(
+                client.download_drive_file("ok-1", max_bytes=1024),
+                b"hello-pixels",
+            )
+        self.assertEqual(seen_chunksizes, [1024, 1024])
 
 
 if __name__ == "__main__":
