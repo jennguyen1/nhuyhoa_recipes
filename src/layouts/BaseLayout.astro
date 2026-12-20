@@ -5,7 +5,7 @@ import { withBase } from '../lib/paths';
 interface Props {
   title?: string;
   description?: string;
-  activeNav?: 'recipes' | 'tags' | 'shopping';
+  activeNav?: 'recipes' | 'tags' | 'shopping' | 'none';
 }
 
 const {
@@ -94,8 +94,12 @@ const {
     </main>
 
     <footer class="site-footer">
-      <div class="container">
+      <div class="container footer-inner">
         <span>nhuyhoa recipes</span>
+        <span class="footer-sep" aria-hidden="true">&middot;</span>
+        <a href={withBase('/hungry')} class="footer-hungry-link">
+          HUNGRY? LET&apos;S EAT! &rarr;
+        </a>
       </div>
     </footer>
 

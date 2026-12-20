@@ -8,6 +8,8 @@ import os
 from dataclasses import dataclass
 from typing import Sequence
 
+from .images import MAX_IMAGE_BYTES
+
 DEFAULT_FORM_TAB = "Form Responses 1"
 ADDED_TAB = "Added to DB"
 SKIPPED_TAB = "Skipped / Errors"
@@ -167,13 +169,13 @@ class GoogleWorkspaceClient:
         return keys
 
     def append_rows(self, tab_name: str, rows: Sequence[Sequence[str]]) -> None:
-        """Append rows to a log tab."""
+        """Append rows to a log tab using RAW values for formula safety."""
         if not rows:
             return
         self._sheets.spreadsheets().values().append(
             spreadsheetId=self.spreadsheet_id,
             range=f"'{tab_name}'!A1",
-            valueInputOption="USER_ENTERED",
+            valueInputOption="RAW",
             insertDataOption="INSERT_ROWS",
             body={"values": [list(r) for r in rows]},
         ).execute()
@@ -205,16 +207,50 @@ class GoogleWorkspaceClient:
                 body={"requests": requests},
             ).execute()
 
-    def download_drive_file(self, file_id: str) -> bytes:
-        """Download raw file bytes from Google Drive by file ID."""
+    def download_drive_file(
+        self, file_id: str, *, max_bytes: int = MAX_IMAGE_BYTES
+    ) -> bytes:
+        """Validate Drive metadata and stream up to `max_bytes` from Google Drive."""
         from googleapiclient.http import MediaIoBaseDownload
+
+        meta = (
+            self._drive.files()
+            .get(
+                fileId=file_id,
+                fields="size,mimeType,name",
+                supportsAllDrives=True,
+            )
+            .execute()
+        )
+        mime_type = str(meta.get("mimeType") or "").strip().lower()
+        if (
+            mime_type
+            and not mime_type.startswith("image/")
+            and mime_type != "application/octet-stream"
+        ):
+            raise ValueError(
+                f"Drive file '{file_id}' has unsupported mimeType {mime_type!r}."
+            )
+
+        raw_size = meta.get("size")
+        if raw_size:
+            size_bytes = int(raw_size)
+            if size_bytes > max_bytes:
+                raise ValueError(
+                    f"Drive file '{file_id}' exceeds max allowed size ({size_bytes} > {max_bytes} bytes)."
+                )
 
         request = self._drive.files().get_media(
             fileId=file_id, supportsAllDrives=True
         )
         buffer = io.BytesIO()
-        downloader = MediaIoBaseDownload(buffer, request)
+        chunk_size = max(1, min(max_bytes, 1024 * 1024))
+        downloader = MediaIoBaseDownload(buffer, request, chunksize=chunk_size)
         done = False
         while not done:
             _, done = downloader.next_chunk()
+            if buffer.tell() > max_bytes:
+                raise ValueError(
+                    f"Drive file '{file_id}' exceeds max allowed size (>{max_bytes} bytes)."
+                )
         return buffer.getvalue()

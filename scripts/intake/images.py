@@ -7,11 +7,13 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable, Sequence
+from uuid import uuid4
 
 MAX_LONG_EDGE = 1600
 WEBP_QUALITY = 82
 MAX_IMAGE_BYTES = 25 * 1024 * 1024
 MAX_IMAGE_PIXELS = 40_000_000
+VALID_ROTATIONS_CW = (0, 90, 180, 270)
 _CANONICAL_WEBP_RE = re.compile(r"^[1-9]\d*\.webp$")
 
 
@@ -25,6 +27,22 @@ class ImageAuditResult:
     non_conforming_entries: list[Path]
 
 
+@dataclass(frozen=True)
+class LocalPhotoResult:
+    """Result of applying local photo additions, replacements, or deletions for one recipe."""
+
+    saved_paths: list[Path]
+    replaced_paths: list[Path]
+    removed_paths: list[Path]
+    renamed_paths: tuple[tuple[Path, Path], ...] = ()
+    removed_dir: Path | None = None
+
+
+def _validate_slug(slug: str) -> None:
+    if not re.fullmatch(r"[a-z0-9-]+", slug):
+        raise ValueError(f"Invalid recipe slug: {slug!r}")
+
+
 def process_image_bytes(
     raw_bytes: bytes,
     dest_path: Path,
@@ -32,8 +50,13 @@ def process_image_bytes(
     max_long_edge: int = MAX_LONG_EDGE,
     quality: int = WEBP_QUALITY,
     max_bytes: int = MAX_IMAGE_BYTES,
+    rotate_cw: int = 0,
 ) -> Path:
-    """Validate, transpose EXIF orientation, resize, strip EXIF, and save as WebP."""
+    """Validate, transpose EXIF orientation, optionally rotate CW, resize, strip EXIF, and save as WebP."""
+    if rotate_cw not in VALID_ROTATIONS_CW:
+        raise ValueError(
+            f"Unsupported clockwise rotation {rotate_cw!r}; expected one of {VALID_ROTATIONS_CW}."
+        )
     if not raw_bytes:
         raise ValueError("Image payload is empty.")
     if len(raw_bytes) > max_bytes:
@@ -58,6 +81,12 @@ def process_image_bytes(
     try:
         with Image.open(io.BytesIO(raw_bytes)) as opened:
             transposed = ImageOps.exif_transpose(opened)
+            if rotate_cw == 90:
+                transposed = transposed.transpose(Image.Transpose.ROTATE_270)
+            elif rotate_cw == 180:
+                transposed = transposed.transpose(Image.Transpose.ROTATE_180)
+            elif rotate_cw == 270:
+                transposed = transposed.transpose(Image.Transpose.ROTATE_90)
             has_alpha = transposed.mode in ("RGBA", "LA") or (
                 transposed.mode == "P" and "transparency" in transposed.info
             )
@@ -77,16 +106,22 @@ def process_image_bytes(
     return dest_path
 
 
-def next_image_index(target_dir: Path) -> int:
-    """Return the next 1-based `<n>.webp` index for `target_dir`."""
+def _canonical_webp_files(target_dir: Path) -> list[tuple[int, Path]]:
     if not target_dir.is_dir():
-        return 1
-    existing_indices = [
-        int(entry.stem)
+        return []
+    entries = [
+        (int(entry.stem), entry)
         for entry in target_dir.iterdir()
         if entry.is_file() and _CANONICAL_WEBP_RE.match(entry.name)
     ]
-    return max(existing_indices) + 1 if existing_indices else 1
+    entries.sort(key=lambda item: item[0])
+    return entries
+
+
+def next_image_index(target_dir: Path) -> int:
+    """Return the next 1-based `<n>.webp` index for `target_dir`."""
+    existing = _canonical_webp_files(target_dir)
+    return existing[-1][0] + 1 if existing else 1
 
 
 def ingest_recipe_photos(
@@ -121,37 +156,193 @@ def ingest_recipe_photos(
     return saved_paths, warnings
 
 
+def apply_local_recipe_photos(
+    slug: str,
+    source_paths: Sequence[Path],
+    images_root: Path,
+    *,
+    slot: int | None = None,
+    replace_all: bool = False,
+    rotate_cw: int = 0,
+    dry_run: bool = False,
+) -> LocalPhotoResult:
+    """Validate, stage, and apply local photo additions or replacements."""
+    _validate_slug(slug)
+    if not source_paths:
+        raise ValueError("Provide at least one image file.")
+    if slot is not None and replace_all:
+        raise ValueError("Cannot combine slot replacement with replace_all.")
+    if rotate_cw not in VALID_ROTATIONS_CW:
+        raise ValueError(
+            f"Unsupported clockwise rotation {rotate_cw!r}; expected one of {VALID_ROTATIONS_CW}."
+        )
+
+    for src in source_paths:
+        if not src.is_file():
+            raise FileNotFoundError(f"Image file not found: {src}")
+        file_size = src.stat().st_size
+        if file_size == 0:
+            raise ValueError(f"Image file is empty: {src}")
+        if file_size > MAX_IMAGE_BYTES:
+            raise ValueError(
+                f"Image exceeds max allowed size ({file_size} > {MAX_IMAGE_BYTES} bytes): {src}"
+            )
+
+    target_dir = images_root / slug
+    existing_entries = _canonical_webp_files(target_dir)
+
+    if slot is not None:
+        if slot < 1:
+            raise ValueError(f"Slot must be >= 1 (got {slot}).")
+        if len(source_paths) != 1:
+            raise ValueError("--slot requires exactly one image file.")
+        dest_path = target_dir / f"{slot}.webp"
+        if not dest_path.is_file():
+            raise FileNotFoundError(
+                f"Slot {slot} does not exist for '{slug}': {dest_path}"
+            )
+        planned_paths = [dest_path]
+        replaced_paths = [dest_path]
+        removed_paths: list[Path] = []
+    elif replace_all:
+        planned_paths = [
+            target_dir / f"{idx}.webp"
+            for idx in range(1, len(source_paths) + 1)
+        ]
+        existing_indices = {idx for idx, _ in existing_entries}
+        replaced_paths = [
+            path
+            for idx, path in enumerate(planned_paths, start=1)
+            if idx in existing_indices
+        ]
+        removed_paths = [
+            path for idx, path in existing_entries if idx > len(source_paths)
+        ]
+    else:
+        start_index = existing_entries[-1][0] + 1 if existing_entries else 1
+        planned_paths = [
+            target_dir / f"{start_index + offset}.webp"
+            for offset in range(len(source_paths))
+        ]
+        replaced_paths = []
+        removed_paths = []
+
+    if dry_run:
+        return LocalPhotoResult(
+            saved_paths=planned_paths,
+            replaced_paths=replaced_paths,
+            removed_paths=removed_paths,
+        )
+
+    created_dir = not target_dir.exists()
+    target_dir.mkdir(parents=True, exist_ok=True)
+    staged_paths: list[Path] = []
+    try:
+        for idx, src in enumerate(source_paths):
+            stage_path = target_dir / f".stage-{idx}-{uuid4().hex[:8]}.webp"
+            process_image_bytes(src.read_bytes(), stage_path, rotate_cw=rotate_cw)
+            staged_paths.append(stage_path)
+
+        for stage_path, dest_path in zip(staged_paths, planned_paths):
+            stage_path.replace(dest_path)
+        for stale_path in removed_paths:
+            stale_path.unlink()
+    except Exception:
+        for stage_path in staged_paths:
+            if stage_path.exists():
+                stage_path.unlink()
+        if created_dir and target_dir.is_dir() and not any(target_dir.iterdir()):
+            target_dir.rmdir()
+        raise
+
+    return LocalPhotoResult(
+        saved_paths=planned_paths,
+        replaced_paths=replaced_paths,
+        removed_paths=removed_paths,
+    )
+
+
 def save_local_recipe_photos(
     slug: str,
     source_paths: Sequence[Path],
     images_root: Path,
     *,
+    slot: int | None = None,
+    replace_all: bool = False,
+    rotate_cw: int = 0,
     dry_run: bool = False,
 ) -> list[Path]:
     """Convert local image files into `images_root/<slug>/<n>.webp`."""
-    if not re.fullmatch(r"[a-z0-9-]+", slug):
-        raise ValueError(f"Invalid recipe slug: {slug!r}")
-    if not source_paths:
-        raise ValueError("Provide at least one image file.")
+    return apply_local_recipe_photos(
+        slug,
+        source_paths,
+        images_root,
+        slot=slot,
+        replace_all=replace_all,
+        rotate_cw=rotate_cw,
+        dry_run=dry_run,
+    ).saved_paths
 
-    for src in source_paths:
-        if not src.is_file():
-            raise FileNotFoundError(f"Image file not found: {src}")
+
+def delete_local_recipe_photo(
+    slug: str,
+    slot: int,
+    images_root: Path,
+    *,
+    dry_run: bool = False,
+) -> LocalPhotoResult:
+    """Delete `<slot>.webp`, renumber higher slots down, and remove empty slug dir."""
+    _validate_slug(slug)
+    if slot < 1:
+        raise ValueError(f"Slot must be >= 1 (got {slot}).")
 
     target_dir = images_root / slug
-    next_index = next_image_index(target_dir)
-    planned_paths = [
-        target_dir / f"{next_index + offset}.webp"
-        for offset in range(len(source_paths))
-    ]
-    if dry_run:
-        return planned_paths
+    slot_path = target_dir / f"{slot}.webp"
+    if not slot_path.is_file():
+        raise FileNotFoundError(
+            f"Slot {slot} does not exist for '{slug}': {slot_path}"
+        )
 
-    saved_paths: list[Path] = []
-    for src, dest_path in zip(source_paths, planned_paths):
-        process_image_bytes(src.read_bytes(), dest_path)
-        saved_paths.append(dest_path)
-    return saved_paths
+    existing_entries = _canonical_webp_files(target_dir)
+    remaining = [path for idx, path in existing_entries if idx != slot]
+    target_paths = [
+        target_dir / f"{new_idx}.webp"
+        for new_idx in range(1, len(remaining) + 1)
+    ]
+    renamed_paths = tuple(
+        (src, dst) for src, dst in zip(remaining, target_paths) if src != dst
+    )
+    will_be_empty_dir = not remaining and all(
+        entry == slot_path for entry in target_dir.iterdir()
+    )
+    removed_dir = target_dir if will_be_empty_dir else None
+
+    if dry_run:
+        return LocalPhotoResult(
+            saved_paths=[],
+            replaced_paths=[],
+            removed_paths=[slot_path],
+            renamed_paths=renamed_paths,
+            removed_dir=removed_dir,
+        )
+
+    slot_path.unlink()
+    for src_path, dst_path in renamed_paths:
+        src_path.replace(dst_path)
+
+    if not any(target_dir.iterdir()):
+        target_dir.rmdir()
+        removed_dir = target_dir
+    else:
+        removed_dir = None
+
+    return LocalPhotoResult(
+        saved_paths=[],
+        replaced_paths=[],
+        removed_paths=[slot_path],
+        renamed_paths=renamed_paths,
+        removed_dir=removed_dir,
+    )
 
 
 def audit_images_root(
