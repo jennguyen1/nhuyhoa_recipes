@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import io
+import re
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable
 
@@ -10,6 +12,17 @@ MAX_LONG_EDGE = 1600
 WEBP_QUALITY = 82
 MAX_IMAGE_BYTES = 25 * 1024 * 1024
 MAX_IMAGE_PIXELS = 40_000_000
+_CANONICAL_WEBP_RE = re.compile(r"^[1-9]\d*\.webp$")
+
+
+@dataclass(frozen=True)
+class ImageAuditResult:
+    """Issues detected when auditing `images_root` against known `db_slugs`."""
+
+    orphaned_dirs: list[Path]
+    loose_files: list[Path]
+    empty_dirs: list[Path]
+    non_conforming_entries: list[Path]
 
 
 def process_image_bytes(
@@ -95,14 +108,48 @@ def ingest_recipe_photos(
     return saved_paths, warnings
 
 
+def audit_images_root(
+    images_root: Path, db_slugs: set[str]
+) -> ImageAuditResult:
+    """Inspect `images_root` for unlinked, empty, loose, or misnamed assets."""
+    if not images_root.exists():
+        return ImageAuditResult(
+            orphaned_dirs=[],
+            loose_files=[],
+            empty_dirs=[],
+            non_conforming_entries=[],
+        )
+
+    orphaned_dirs: list[Path] = []
+    loose_files: list[Path] = []
+    empty_dirs: list[Path] = []
+    non_conforming_entries: list[Path] = []
+
+    for entry in sorted(images_root.iterdir()):
+        if not entry.is_dir():
+            loose_files.append(entry)
+            continue
+
+        children = sorted(entry.iterdir())
+        if entry.name not in db_slugs:
+            orphaned_dirs.append(entry)
+        elif not children:
+            empty_dirs.append(entry)
+
+        for child in children:
+            if not child.is_file() or not _CANONICAL_WEBP_RE.match(child.name):
+                non_conforming_entries.append(child)
+
+    return ImageAuditResult(
+        orphaned_dirs=orphaned_dirs,
+        loose_files=loose_files,
+        empty_dirs=empty_dirs,
+        non_conforming_entries=non_conforming_entries,
+    )
+
+
 def find_orphaned_image_dirs(
     images_root: Path, db_slugs: set[str]
 ) -> list[Path]:
     """Return `images_root/<slug>/` directories whose name is not in `db_slugs`."""
-    if not images_root.exists():
-        return []
-    return sorted(
-        entry
-        for entry in images_root.iterdir()
-        if entry.is_dir() and entry.name not in db_slugs
-    )
+    return audit_images_root(images_root, db_slugs).orphaned_dirs

@@ -8,7 +8,7 @@ In manual terms, the workflow behaves like an inbox processor:
 1. **Inputs:** Reads pending rows from the `Form Responses 1` tab (12 expected columns) and fetches any referenced photos from Google Drive.
 2. **Checks & Transformations:** Filters submissions by a trusted `Email Address` allowlist, accepts `New` entries only, generates a canonical URL/folder slug (`slugify_recipe_title`), skips slugs that already exist in MotherDuck, normalizes tags/ingredients/instructions (stripping pasted `- ` / `* ` / `1. ` prefixes), and converts valid photos to resized `.webp` images (`1600px` max long edge, quality `82`) with EXIF/GPS metadata removed.
 3. **Outputs:** Inserts each valid recipe atomically across 4 MotherDuck tables (`recipes`, `tags`, `ingredients`, `instructions`), writes `.webp` files to `public/images/<slug>/1.webp`, `2.webp`, ..., and appends audit entries to `"Added to DB"` or `"Skipped / Errors"`.
-4. **Post-Processing & Manual Steps:** Deletes processed rows bottom-up from `Form Responses 1` after logging, flags missing/corrupt photos as warnings without blocking the recipe, warns on orphaned `public/images/<slug>/` folders (left for manual cleanup), and leaves `youtube` empty (`""`) for manual entry in MotherDuck.
+4. **Post-Processing & Manual Steps:** Deletes processed rows bottom-up from `Form Responses 1` after logging, flags missing/corrupt photos as warnings without blocking the recipe, audits `public/images/` for orphaned `<slug>/` folders, loose files, empty folders, and non-`<n>.webp` entries (kept for manual cleanup, emitting `::warning::` annotations in GitHub Actions), and leaves `youtube` empty (`""`) for manual entry in MotherDuck.
 
 ---
 
@@ -94,7 +94,7 @@ python -m scripts.intake
 | `--form-tab` | No | `$RECIPE_FORM_TAB` or `"Form Responses 1"` | Source tab containing Form submissions. |
 | `--db` | No | `$MOTHERDUCK_DB` or `"md:recipes"` | MotherDuck/DuckDB target URI. |
 | `--images-root` | No | `public/images` | Root directory for `<slug>/<n>.webp` outputs and orphan checks. |
-| `--dry-run` | No | `False` | Parses and validates rows (and checks orphan dirs) without DB, Sheet, or file writes. |
+| `--dry-run` | No | `False` | Parses and validates rows (and audits `public/images/`) without DB, Sheet, or file writes. |
 | `-h`, `--help` | No | — | Prints CLI usage and exits `0`. |
 
 ### Environment Variables
@@ -126,7 +126,7 @@ python -m scripts.intake
 - **Row skipped (`Duplicate Slug`, `Update Not Supported`, `Invalid Email`, `Invalid Recipe`):** Logged to `"Skipped / Errors"` with timestamp and reason, then deleted from `Form Responses 1`. To retry after fixing data, delete the entry from `"Skipped / Errors"` (if re-entered in `Form Responses 1`) or submit a fresh Form entry.
 - **Database insert failure (`exit 1`):** `insert_recipe_atomic` rolls back the 4-table transaction (`BEGIN`/`ROLLBACK`) and **leaves the row in `Form Responses 1`** so the next run retries it cleanly.
 - **Photo download, decode, or ref error:** Logs a warning to output and `"Added to DB"` (`Warnings` column), skips only the bad photo, and **still ingests the recipe** (enforce limits: `<= 25 MiB` raw payload, `<= 40,000,000` pixels). Add missing `.webp` photos manually under `public/images/<slug>/` if needed.
-- **Orphaned `public/images/<slug>/` directories:** Logged as warnings after intake; directories are **not** auto-deleted and should be removed manually if the recipe was removed from MotherDuck.
+- **Unlinked or non-conforming `public/images/` assets:** `audit_images_root()` warns on orphaned `<slug>/` folders not in MotherDuck, loose files directly under `public/images/`, empty `<slug>/` folders, and entries inside `<slug>/` not matching `<n>.webp` (emitting `::warning::` annotations when `GITHUB_ACTIONS=true`). Assets are **not** auto-deleted and should be cleaned up manually.
 - **Google Sheets formula safety:** Log appends use `valueInputOption="RAW"` so user-supplied values starting with `=`, `+`, `-`, or `@` are stored literally.
 
 ---

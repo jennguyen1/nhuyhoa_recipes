@@ -15,7 +15,7 @@ from .db import (
     fetch_existing_slugs,
     insert_recipe_atomic,
 )
-from .images import find_orphaned_image_dirs, ingest_recipe_photos
+from .images import audit_images_root, ingest_recipe_photos
 from .parser import load_trusted_emails, validate_and_parse_row
 from .sheets_drive import (
     ADDED_HEADERS,
@@ -28,6 +28,18 @@ from .sheets_drive import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _emit_warning(message: str) -> None:
+    """Log a warning and emit a GitHub Actions annotation when running in CI."""
+    logger.warning(message)
+    if os.environ.get("GITHUB_ACTIONS", "").lower() == "true":
+        escaped = (
+            message.replace("%", "%25")
+            .replace("\r", "%0D")
+            .replace("\n", "%0A")
+        )
+        print(f"::warning::{escaped}")
 
 
 class IntakeWorkspaceClient(Protocol):
@@ -142,7 +154,7 @@ def run_intake(
             row_warnings.extend(photo_warnings)
 
         for warn in row_warnings:
-            logger.warning(warn)
+            _emit_warning(warn)
             summary.warnings.append(warn)
 
         existing_slugs.add(recipe.slug)
@@ -167,11 +179,32 @@ def run_intake(
             workspace.delete_rows_bottom_up(form_tab, rows_to_delete)
             summary.deleted_rows = sorted(set(rows_to_delete), reverse=True)
 
-    summary.orphaned_image_dirs = find_orphaned_image_dirs(images_root, existing_slugs)
-    for orphan in summary.orphaned_image_dirs:
-        warn = f"Orphaned image directory not in MotherDuck (kept for manual cleanup): {orphan}"
-        logger.warning(warn)
-        summary.warnings.append(warn)
+    audit = audit_images_root(images_root, existing_slugs)
+    summary.orphaned_image_dirs = audit.orphaned_dirs
+
+    audit_groups = (
+        (
+            audit.orphaned_dirs,
+            "Orphaned image directory not in MotherDuck (kept for manual cleanup)",
+        ),
+        (
+            audit.loose_files,
+            "Loose file directly in images root (expected <slug>/<n>.webp)",
+        ),
+        (
+            audit.empty_dirs,
+            "Empty recipe image directory (no images found)",
+        ),
+        (
+            audit.non_conforming_entries,
+            "Non-conforming entry inside recipe image directory (expected <n>.webp)",
+        ),
+    )
+    for paths, prefix in audit_groups:
+        for path in paths:
+            warn = f"{prefix}: {path}"
+            _emit_warning(warn)
+            summary.warnings.append(warn)
 
     return summary
 

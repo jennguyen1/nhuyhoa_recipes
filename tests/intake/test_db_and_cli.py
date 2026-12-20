@@ -1,9 +1,13 @@
 """Tests for DB atomic inserts, duplicate checks, and end-to-end intake flow."""
 
+import contextlib
+import io
+import os
 import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import duckdb
 
@@ -299,6 +303,44 @@ class DbAndCliTests(unittest.TestCase):
                 "SELECT COUNT(*) FROM tags WHERE recipe = ?", ["Broken DuckDB Recipe"]
             ).fetchone()[0]
             self.assertEqual(tag_count, 0)
+        finally:
+            conn.close()
+
+    def test_run_intake_warns_on_image_audit_issues_and_emits_ci_annotations(self) -> None:
+        conn = _create_test_db()
+        try:
+            conn.execute(
+                "INSERT INTO recipes (recipe, meal_type, youtube) VALUES (?, ?, ?)",
+                ["Phở Bò", "dinner", ""],
+            )
+            workspace = FakeWorkspace([])
+            with tempfile.TemporaryDirectory() as tmp:
+                images_root = Path(tmp)
+                (images_root / "loose.webp").write_bytes(b"x")
+                pho_dir = images_root / "pho-bo"
+                pho_dir.mkdir()
+                (pho_dir / "1.webp").write_bytes(b"ok")
+                (pho_dir / "extra.png").write_bytes(b"bad")
+                (images_root / "orphan-dish").mkdir()
+
+                stdout = io.StringIO()
+                with (
+                    mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true"}),
+                    contextlib.redirect_stdout(stdout),
+                ):
+                    summary = run_intake(
+                        workspace=workspace,
+                        db_conn=conn,
+                        images_root=images_root,
+                        trusted_emails=set(),
+                        dry_run=True,
+                    )
+
+                self.assertEqual(len(summary.warnings), 3)
+                out = stdout.getvalue()
+                self.assertIn("::warning::Orphaned image directory", out)
+                self.assertIn("::warning::Loose file directly in images root", out)
+                self.assertIn("::warning::Non-conforming entry inside recipe image directory", out)
         finally:
             conn.close()
 

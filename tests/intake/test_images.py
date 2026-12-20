@@ -7,7 +7,11 @@ from pathlib import Path
 
 from PIL import Image
 
-from scripts.intake.images import ingest_recipe_photos, process_image_bytes
+from scripts.intake.images import (
+    audit_images_root,
+    ingest_recipe_photos,
+    process_image_bytes,
+)
 
 
 def _make_jpeg_with_exif(width: int, height: int, orientation: int = 6) -> bytes:
@@ -63,6 +67,45 @@ class ImageTests(unittest.TestCase):
             self.assertTrue(saved[0].exists())
             self.assertEqual(len(warnings), 1)
             self.assertIn("bad-id", warnings[0])
+
+    def test_audit_images_root_flags_orphans_loose_empty_and_misnamed(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            # Valid recipe folder with canonical files + non-conforming entries
+            pho_dir = root / "pho-bo"
+            pho_dir.mkdir()
+            (pho_dir / "1.webp").write_bytes(b"ok")
+            (pho_dir / "0.webp").write_bytes(b"bad-zero")
+            (pho_dir / "photo.jpg").write_bytes(b"bad-ext")
+            (pho_dir / "nested").mkdir()
+
+            # Empty directory for an existing recipe
+            (root / "banh-mi").mkdir()
+
+            # Orphaned directory not in DB
+            orphan_dir = root / "stale-orphan"
+            orphan_dir.mkdir()
+            (orphan_dir / "1.webp").write_bytes(b"orphan")
+
+            # Loose file directly under images_root
+            (root / "loose.webp").write_bytes(b"loose")
+
+            audit = audit_images_root(root, {"pho-bo", "banh-mi"})
+            self.assertEqual([p.name for p in audit.orphaned_dirs], ["stale-orphan"])
+            self.assertEqual([p.name for p in audit.loose_files], ["loose.webp"])
+            self.assertEqual([p.name for p in audit.empty_dirs], ["banh-mi"])
+            self.assertEqual(
+                [p.name for p in audit.non_conforming_entries],
+                ["0.webp", "nested", "photo.jpg"],
+            )
+
+    def test_audit_images_root_handles_missing_root(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            audit = audit_images_root(Path(tmp) / "missing", {"pho-bo"})
+            self.assertEqual(audit.orphaned_dirs, [])
+            self.assertEqual(audit.loose_files, [])
+            self.assertEqual(audit.empty_dirs, [])
+            self.assertEqual(audit.non_conforming_entries, [])
 
 
 if __name__ == "__main__":
