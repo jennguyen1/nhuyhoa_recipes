@@ -17,6 +17,19 @@ function normalizeTag(value: string): string {
 }
 
 /**
+ * Converts a recipe title into its canonical URL and `public/images/<slug>/` key.
+ * Must stay aligned with `scripts/intake/slugify.py`.
+ */
+export function slugifyRecipeTitle(title: string): string {
+  const withoutTrailingParen = title.trim().replace(/\s+\([^()]*\)$/, '');
+  return normalizeSearchText(withoutTrailingParen)
+    .replace(/['’]/g, '')
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+/**
  * Single data adapter for recipes.
  * Currently backed by mockRecipes; swap this implementation for MotherDuck later.
  */

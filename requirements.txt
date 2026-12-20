@@ -1,0 +1,5 @@
+duckdb>=1.1.0
+google-api-python-client>=2.150.0
+google-auth>=2.35.0
+pillow>=11.0.0
+pillow-heif>=0.20.0
