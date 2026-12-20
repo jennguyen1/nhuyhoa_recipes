@@ -1,9 +1,14 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import RecipeCard from '../components/RecipeCard.astro';
-import { getAllRecipes, getGroupedTags } from '../lib/recipes';
+import {
+  getAllRecipes,
+  getGroupedTags,
+  warnOnUnlinkedPublicImages,
+} from '../lib/recipes';
 
 const recipes = await getAllRecipes();
+warnOnUnlinkedPublicImages(recipes);
 const { mealTags, otherTags } = await getGroupedTags();
 ---
 

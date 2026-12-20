@@ -6,7 +6,7 @@ import { normalizeSearchText } from './search';
 
 const IMAGES_ROOT = path.resolve(process.cwd(), 'public', 'images');
 const SAFE_SLUG_RE = /^[a-z0-9-]+$/;
-const WEBP_INDEX_RE = /^(\d+)\.webp$/i;
+const WEBP_INDEX_RE = /^([1-9]\d*)\.webp$/;
 
 export const INGREDIENT_CATEGORIES: ReadonlyArray<{
   key: IngredientCategory;
@@ -35,6 +35,14 @@ export function slugifyRecipeTitle(title: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
+function readDirEntries(dirPath: string) {
+  try {
+    return fs.readdirSync(dirPath, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+}
+
 /**
  * Discovers numbered `.webp` recipe images under `public/images/<slug>/`.
  */
@@ -43,15 +51,7 @@ export function getRecipeImages(slug: string): string[] {
     return [];
   }
 
-  const slugDir = path.join(IMAGES_ROOT, slug);
-  let entries: fs.Dirent[];
-  try {
-    entries = fs.readdirSync(slugDir, { withFileTypes: true });
-  } catch {
-    return [];
-  }
-
-  return entries
+  return readDirEntries(path.join(IMAGES_ROOT, slug))
     .filter((entry) => entry.isFile())
     .map((entry) => {
       const match = WEBP_INDEX_RE.exec(entry.name);
@@ -60,6 +60,74 @@ export function getRecipeImages(slug: string): string[] {
     .filter((item): item is { name: string; order: number } => item !== null)
     .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
     .map(({ name }) => `/images/${slug}/${name}`);
+}
+
+/**
+ * Audits `public/images/` against loaded recipes for unlinked, loose, empty, or misnamed assets.
+ */
+export function auditPublicImages(recipes: readonly Recipe[]): string[] {
+  const topEntries = readDirEntries(IMAGES_ROOT).sort((a, b) =>
+    a.name.localeCompare(b.name)
+  );
+  if (topEntries.length === 0) {
+    return [];
+  }
+
+  const knownSlugs = new Set(recipes.map((recipe) => recipe.slug));
+  const warnings: string[] = [];
+
+  for (const entry of topEntries) {
+    if (!entry.isDirectory()) {
+      warnings.push(
+        `Loose file directly in public/images (expected <slug>/<n>.webp): public/images/${entry.name}`
+      );
+      continue;
+    }
+
+    const children = readDirEntries(path.join(IMAGES_ROOT, entry.name)).sort((a, b) =>
+      a.name.localeCompare(b.name)
+    );
+    if (!knownSlugs.has(entry.name)) {
+      warnings.push(
+        `Orphaned image directory not linked to any recipe: public/images/${entry.name}`
+      );
+    } else if (children.length === 0) {
+      warnings.push(
+        `Empty recipe image directory (no images found): public/images/${entry.name}`
+      );
+    }
+
+    for (const child of children) {
+      if (!child.isFile() || !WEBP_INDEX_RE.test(child.name)) {
+        warnings.push(
+          `Non-conforming entry inside recipe image directory (expected <n>.webp): public/images/${entry.name}/${child.name}`
+        );
+      }
+    }
+  }
+
+  return warnings;
+}
+
+function escapeGitHubActionValue(value: string): string {
+  return value.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+}
+
+/**
+ * Logs build-time warnings (and GitHub Actions annotations in CI) for unlinked `public/images/` assets.
+ */
+export function warnOnUnlinkedPublicImages(recipes: readonly Recipe[]): string[] {
+  const warnings = auditPublicImages(recipes);
+  const inGitHubActions = process.env.GITHUB_ACTIONS?.toLowerCase() === 'true';
+
+  for (const warning of warnings) {
+    console.warn(`[images-audit] ${warning}`);
+    if (inGitHubActions) {
+      console.log(`::warning::${escapeGitHubActionValue(warning)}`);
+    }
+  }
+
+  return warnings;
 }
 
 /**
