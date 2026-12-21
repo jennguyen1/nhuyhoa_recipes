@@ -42,6 +42,28 @@ def _emit_warning(message: str) -> None:
         print(f"::warning::{escaped}")
 
 
+def _write_github_outputs(
+    summary: IntakeSummary, output_file: str | Path | None = None
+) -> None:
+    """Append intake result counters to `$GITHUB_OUTPUT` when available."""
+    raw_target = (
+        str(output_file)
+        if output_file is not None
+        else os.environ.get("GITHUB_OUTPUT", "")
+    ).strip()
+    if not raw_target:
+        return
+    lines = [
+        f"added={len(summary.added)}",
+        f"photos_updated={len(summary.photos_updated)}",
+        f"skipped={len(summary.skipped)}",
+        f"warnings={len(summary.warnings)}",
+        f"errors={len(summary.errors)}",
+    ]
+    with open(raw_target, "a", encoding="utf-8") as fh:
+        fh.write("\n".join(lines) + "\n")
+
+
 class IntakeWorkspaceClient(Protocol):
     """Protocol implemented by `GoogleWorkspaceClient` and test doubles."""
 
@@ -364,4 +386,5 @@ def main(argv: Sequence[str] | None = None) -> int:
         len(summary.warnings),
         len(summary.errors),
     )
+    _write_github_outputs(summary)
     return 1 if summary.errors else 0

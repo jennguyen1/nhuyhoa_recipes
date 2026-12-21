@@ -13,7 +13,7 @@ import duckdb
 from PIL import Image
 
 from scripts.intake.add_photo import main as add_photo_main
-from scripts.intake.cli import run_intake
+from scripts.intake.cli import IntakeSummary, _write_github_outputs, main as intake_main, run_intake
 from scripts.intake.db import (
     fetch_existing_slugs,
     insert_recipe_atomic,
@@ -499,6 +499,84 @@ class DbAndCliTests(unittest.TestCase):
                 b"hello-pixels",
             )
         self.assertEqual(seen_chunksizes, [1024, 1024])
+
+    def test_main_writes_github_output_counters(self) -> None:
+        conn = _create_test_db()
+        fake_workspace = FakeWorkspace(
+            [
+                SheetRow(
+                    row_number=2,
+                    values={
+                        "Timestamp": "t1",
+                        "Email Address": "cook@example.com",
+                        "New or Update": "New",
+                        "Recipe Name": "Bánh Cuốn",
+                        "Recipe Type": "Breakfast",
+                        "Recipe Tags": "Vietnamese",
+                        "Photo(s)": "",
+                        "Ingredients - Meat": "ground pork",
+                        "Ingredients - Veggie": "",
+                        "Ingredients - Fruit": "",
+                        "Ingredients - Other": "rice batter",
+                        "Instructions": "Steam.",
+                    },
+                )
+            ]
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            gh_output = Path(tmp) / "github_output.txt"
+            images_root = Path(tmp) / "images"
+            images_root.mkdir()
+            with (
+                mock.patch.dict(
+                    os.environ,
+                    {
+                        "GITHUB_OUTPUT": str(gh_output),
+                        "RECIPE_SHEET_ID": "sheet-123",
+                        "TRUSTED_SUBMITTER_EMAILS": "cook@example.com",
+                    },
+                ),
+                mock.patch("scripts.intake.cli.GoogleWorkspaceClient", return_value=fake_workspace),
+                mock.patch("scripts.intake.cli.connect_motherduck", return_value=conn),
+            ):
+                exit_code = intake_main(["--images-root", str(images_root)])
+
+            self.assertEqual(exit_code, 0)
+            written = gh_output.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(
+                written,
+                [
+                    "added=1",
+                    "photos_updated=0",
+                    "skipped=0",
+                    "warnings=0",
+                    "errors=0",
+                ],
+            )
+
+        # Direct helper test for non-zero counters when GITHUB_OUTPUT is provided
+        with tempfile.TemporaryDirectory() as tmp:
+            gh_output = Path(tmp) / "out.txt"
+            _write_github_outputs(
+                IntakeSummary(
+                    added=["A", "B"],
+                    photos_updated=["C"],
+                    skipped=[("D", "dup")],
+                    warnings=["w1"],
+                    errors=["e1"],
+                ),
+                output_file=gh_output,
+            )
+            self.assertEqual(
+                gh_output.read_text(encoding="utf-8").splitlines(),
+                [
+                    "added=2",
+                    "photos_updated=1",
+                    "skipped=1",
+                    "warnings=1",
+                    "errors=1",
+                ],
+            )
 
 
 if __name__ == "__main__":
