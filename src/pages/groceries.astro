@@ -15,13 +15,13 @@ const serializedRecipes = JSON.stringify(
 const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g, '\\u003c');
 ---
 
-<BaseLayout title="Favorites & Shopping List | nhuyhoa recipes" activeNav="shopping">
+<BaseLayout title="Favorites & Grocery List | nhuyhoa recipes" activeNav="groceries">
   <section class="hero">
     <span class="hero-eyebrow">Fill the Fridge</span>
-    <h1>Favorites &amp; Shopping List</h1>
+    <h1>Favorites &amp; Grocery List</h1>
     <p>
       Everything here is saved locally in your browser. Bookmark your favorite recipes and add dishes to
-      generate a grocery shopping list.
+      generate a grocery list.
     </p>
   </section>
 
@@ -30,21 +30,21 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
     <div id="favorites-container"></div>
   </section>
 
-  <section class="panel" style="margin-bottom: 1.75rem;" aria-label="Recipes in shopping list">
+  <section class="panel" style="margin-bottom: 1.75rem;" aria-label="Recipes in grocery list">
     <div style="display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem;">
       <h2 style="margin: 0;">Recipes in List</h2>
       <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; max-width: 100%;">
         <select
-          id="shopping-add-select"
+          id="grocery-add-select"
           class="recipe-select"
-          aria-label="Add recipe to shopping list"
+          aria-label="Add recipe to grocery list"
         >
           <option value="">+ Add recipe...</option>
           {recipes.map((r) => (
             <option value={r.slug}>{r.title}</option>
           ))}
         </select>
-        <button id="clear-shopping-btn" type="button" class="btn btn-sm btn-danger-outline">
+        <button id="clear-grocery-btn" type="button" class="btn btn-sm btn-danger-outline">
           Clear List
         </button>
       </div>
@@ -52,30 +52,30 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
     <div id="selected-recipes-container"></div>
   </section>
 
-  <section class="panel" aria-label="Auto-grouped shopping list">
+  <section class="panel" aria-label="Auto-grouped grocery list">
     <div style="display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem;">
       <div>
-        <h2 style="margin: 0;">Shopping List</h2>
+        <h2 style="margin: 0;">Grocery List</h2>
         <p style="margin: 0.25rem 0 0; color: var(--text-muted); font-size: 0.9rem;">
           Aggregated from selected recipes.
         </p>
       </div>
-      <div class="shopping-export-controls">
-        <label class="shopping-export-toggle">
+      <div class="grocery-export-controls">
+        <label class="grocery-export-toggle">
           <input id="export-unchecked-only" type="checkbox" checked />
           <span>Export unchecked only</span>
         </label>
-        <button id="copy-shopping-btn" type="button" class="btn btn-sm btn-soft">
+        <button id="copy-grocery-btn" type="button" class="btn btn-sm btn-soft">
           Copy
         </button>
-        <button id="reset-shopping-btn" type="button" class="btn btn-sm">
+        <button id="reset-grocery-btn" type="button" class="btn btn-sm">
           Uncheck All
         </button>
-        <span id="shopping-export-status" class="wake-lock-status" aria-live="polite"></span>
+        <span id="grocery-export-status" class="wake-lock-status" aria-live="polite"></span>
       </div>
     </div>
 
-    <div id="shopping-container"></div>
+    <div id="grocery-container"></div>
   </section>
 
   <script id="recipes-data" type="application/json" set:html={serializedRecipes} />
@@ -83,16 +83,16 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
 
   <script>
     import {
-      addRecipeToShoppingList,
-      clearCheckedShoppingItems,
-      clearShoppingList,
-      getCheckedShoppingItems,
+      addRecipeToGroceryList,
+      clearCheckedGroceryItems,
+      clearGroceryList,
+      getCheckedGroceryItems,
       getFavorites,
-      getShoppingRecipes,
-      removeRecipeFromShoppingList,
-      setShoppingItemChecked,
+      getGroceryRecipes,
+      removeRecipeFromGroceryList,
+      setGroceryItemChecked,
       toggleFavorite,
-      toggleShoppingRecipe,
+      toggleGroceryRecipe,
     } from '../lib/storage';
     import type { IngredientCategory } from '../types/recipe';
 
@@ -116,15 +116,15 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
 
     const favoritesContainer = document.getElementById('favorites-container');
     const selectedRecipesContainer = document.getElementById('selected-recipes-container');
-    const shoppingContainer = document.getElementById('shopping-container');
-    const addSelect = document.getElementById('shopping-add-select') as HTMLSelectElement | null;
-    const clearShoppingBtn = document.getElementById('clear-shopping-btn');
-    const resetShoppingBtn = document.getElementById('reset-shopping-btn');
+    const groceryContainer = document.getElementById('grocery-container');
+    const addSelect = document.getElementById('grocery-add-select') as HTMLSelectElement | null;
+    const clearGroceryBtn = document.getElementById('clear-grocery-btn');
+    const resetGroceryBtn = document.getElementById('reset-grocery-btn');
     const exportUncheckedEl = document.getElementById(
       'export-unchecked-only'
     ) as HTMLInputElement | null;
-    const copyShoppingBtn = document.getElementById('copy-shopping-btn') as HTMLButtonElement | null;
-    const exportStatusEl = document.getElementById('shopping-export-status');
+    const copyGroceryBtn = document.getElementById('copy-grocery-btn') as HTMLButtonElement | null;
+    const exportStatusEl = document.getElementById('grocery-export-status');
 
     interface AggregatedItem {
       itemKey: string;
@@ -155,11 +155,11 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
       }, 2600);
     }
 
-    function getGroupedShoppingItems(): GroupedCategory[] {
-      const selectedSlugs = getShoppingRecipes().filter((slug) => recipeBySlug.has(slug));
+    function getGroupedGroceryItems(): GroupedCategory[] {
+      const selectedSlugs = getGroceryRecipes().filter((slug) => recipeBySlug.has(slug));
       if (selectedSlugs.length === 0) return [];
 
-      const checkedMap = getCheckedShoppingItems();
+      const checkedMap = getCheckedGroceryItems();
       const groups: GroupedCategory[] = [];
 
       for (const { key, label } of categories) {
@@ -204,7 +204,7 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
 
     function buildExportText(): string {
       const onlyUnchecked = exportUncheckedEl?.checked ?? true;
-      const groups = getGroupedShoppingItems();
+      const groups = getGroupedGroceryItems();
       const lines: string[] = [];
 
       for (const group of groups) {
@@ -220,8 +220,8 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
     }
 
     function updateExportButton() {
-      if (copyShoppingBtn) {
-        copyShoppingBtn.disabled = buildExportText().length === 0;
+      if (copyGroceryBtn) {
+        copyGroceryBtn.disabled = buildExportText().length === 0;
       }
     }
 
@@ -279,28 +279,28 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
         return;
       }
 
-      const shoppingSet = new Set(getShoppingRecipes());
-      const list = createEl('ul', 'shopping-recipe-list');
+      const grocerySet = new Set(getGroceryRecipes());
+      const list = createEl('ul', 'grocery-recipe-list');
       for (const slug of slugs) {
         const recipe = recipeBySlug.get(slug);
         if (!recipe) continue;
 
-        const li = createEl('li', 'shopping-recipe-item');
+        const li = createEl('li', 'grocery-recipe-item');
         const link = createEl('a', undefined, recipe.title);
         link.href = recipe.url;
         link.style.fontWeight = '600';
 
-        const controls = createEl('div', 'shopping-inline-actions');
-        const inList = shoppingSet.has(slug);
+        const controls = createEl('div', 'grocery-inline-actions');
+        const inList = grocerySet.has(slug);
         const shopBtn = createEl(
           'button',
           'btn btn-sm btn-soft',
-          inList ? '✓ In Shopping List' : '+ Shopping List'
+          inList ? '✓ In Grocery List' : '+ Grocery List'
         );
         shopBtn.type = 'button';
         shopBtn.setAttribute('aria-pressed', String(inList));
         shopBtn.addEventListener('click', () => {
-          toggleShoppingRecipe(slug);
+          toggleGroceryRecipe(slug);
           renderAll();
         });
 
@@ -323,12 +323,12 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
       if (!selectedRecipesContainer) return;
       selectedRecipesContainer.innerHTML = '';
 
-      const slugs = getShoppingRecipes().filter((slug) => recipeBySlug.has(slug));
+      const slugs = getGroceryRecipes().filter((slug) => recipeBySlug.has(slug));
       if (slugs.length === 0) {
         const empty = createEl(
           'p',
           undefined,
-          'No recipes added yet. Use "+ Shopping List" on any recipe or choose one from the dropdown above.'
+          'No recipes added yet. Use "+ Grocery List" on any recipe or choose one from the dropdown above.'
         );
         empty.style.color = 'var(--text-muted)';
         empty.style.margin = '0';
@@ -336,21 +336,21 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
         return;
       }
 
-      const list = createEl('ul', 'shopping-recipe-list');
+      const list = createEl('ul', 'grocery-recipe-list');
       for (const slug of slugs) {
         const recipe = recipeBySlug.get(slug);
         if (!recipe) continue;
 
-        const li = createEl('li', 'shopping-recipe-item');
+        const li = createEl('li', 'grocery-recipe-item');
         const link = createEl('a', undefined, recipe.title);
         link.href = recipe.url;
         link.style.fontWeight = '600';
 
         const removeBtn = createEl('button', 'btn btn-sm', '×');
         removeBtn.type = 'button';
-        removeBtn.setAttribute('aria-label', `Remove ${recipe.title} from shopping list`);
+        removeBtn.setAttribute('aria-label', `Remove ${recipe.title} from grocery list`);
         removeBtn.addEventListener('click', () => {
-          removeRecipeFromShoppingList(slug);
+          removeRecipeFromGroceryList(slug);
           renderAll();
         });
 
@@ -361,24 +361,24 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
       selectedRecipesContainer.appendChild(list);
     }
 
-    function renderShoppingList() {
-      if (!shoppingContainer) return;
-      shoppingContainer.innerHTML = '';
+    function renderGroceryList() {
+      if (!groceryContainer) return;
+      groceryContainer.innerHTML = '';
 
-      const groups = getGroupedShoppingItems();
+      const groups = getGroupedGroceryItems();
 
       if (groups.length === 0) {
         const empty = createEl(
           'div',
           'empty-state',
-          'Add recipes above or from any recipe to generate your grocery shopping list.'
+          'Add recipes above or from any recipe to generate your grocery list.'
         );
-        shoppingContainer.appendChild(empty);
+        groceryContainer.appendChild(empty);
         updateExportButton();
         return;
       }
 
-      const grid = createEl('div', 'shopping-grid');
+      const grid = createEl('div', 'grocery-grid');
 
       for (const group of groups) {
         const block = createEl('div', 'list-card');
@@ -394,7 +394,7 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
           if (checkbox.checked) checkLabel.classList.add('is-checked');
 
           checkbox.addEventListener('change', () => {
-            setShoppingItemChecked(item.itemKey, checkbox.checked);
+            setGroceryItemChecked(item.itemKey, checkbox.checked);
             checkLabel.classList.toggle('is-checked', checkbox.checked);
             updateExportButton();
           });
@@ -419,38 +419,38 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
         grid.appendChild(block);
       }
 
-      shoppingContainer.appendChild(grid);
+      groceryContainer.appendChild(grid);
       updateExportButton();
     }
 
     function renderAll() {
       renderFavorites();
       renderSelectedRecipes();
-      renderShoppingList();
+      renderGroceryList();
     }
 
     addSelect?.addEventListener('change', () => {
       const slug = addSelect.value;
       if (slug) {
-        addRecipeToShoppingList(slug);
+        addRecipeToGroceryList(slug);
         addSelect.value = '';
         renderAll();
       }
     });
 
-    clearShoppingBtn?.addEventListener('click', () => {
-      clearShoppingList();
+    clearGroceryBtn?.addEventListener('click', () => {
+      clearGroceryList();
       renderAll();
     });
 
-    resetShoppingBtn?.addEventListener('click', () => {
-      clearCheckedShoppingItems();
-      renderShoppingList();
+    resetGroceryBtn?.addEventListener('click', () => {
+      clearCheckedGroceryItems();
+      renderGroceryList();
     });
 
     exportUncheckedEl?.addEventListener('change', updateExportButton);
 
-    copyShoppingBtn?.addEventListener('click', async () => {
+    copyGroceryBtn?.addEventListener('click', async () => {
       const text = buildExportText();
       if (!text) {
         showExportStatus('No items to copy.');

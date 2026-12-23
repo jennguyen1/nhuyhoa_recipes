@@ -3,8 +3,8 @@ export type ThemeMode = 'light' | 'dark';
 const STORAGE_KEYS = {
   theme: 'nhuyhoa_theme',
   favorites: 'nhuyhoa_favorites',
-  shoppingRecipes: 'nhuyhoa_shopping_recipes',
-  shoppingChecked: 'nhuyhoa_shopping_checked',
+  groceryRecipes: 'nhuyhoa_grocery_recipes',
+  groceryChecked: 'nhuyhoa_grocery_checked',
 } as const;
 
 function readJson<T>(key: string, fallback: T): T {
@@ -63,31 +63,31 @@ export function toggleFavorite(slug: string): boolean {
   return active;
 }
 
-export function getShoppingRecipes(): string[] {
-  const data = readJson<unknown>(STORAGE_KEYS.shoppingRecipes, []);
+export function getGroceryRecipes(): string[] {
+  const data = readJson<unknown>(STORAGE_KEYS.groceryRecipes, []);
   return Array.isArray(data) ? data.filter((item): item is string => typeof item === 'string') : [];
 }
 
-export function addRecipeToShoppingList(slug: string): string[] {
-  const current = getShoppingRecipes();
+export function addRecipeToGroceryList(slug: string): string[] {
+  const current = getGroceryRecipes();
   if (!current.includes(slug)) {
     const next = [...current, slug];
-    writeJson(STORAGE_KEYS.shoppingRecipes, next);
+    writeJson(STORAGE_KEYS.groceryRecipes, next);
     notifyStateChange();
     return next;
   }
   return current;
 }
 
-export function removeRecipeFromShoppingList(slug: string): string[] {
-  const next = getShoppingRecipes().filter((item) => item !== slug);
-  writeJson(STORAGE_KEYS.shoppingRecipes, next);
+export function removeRecipeFromGroceryList(slug: string): string[] {
+  const next = getGroceryRecipes().filter((item) => item !== slug);
+  writeJson(STORAGE_KEYS.groceryRecipes, next);
   notifyStateChange();
   return next;
 }
 
-export function toggleShoppingRecipe(slug: string): boolean {
-  const current = new Set(getShoppingRecipes());
+export function toggleGroceryRecipe(slug: string): boolean {
+  const current = new Set(getGroceryRecipes());
   let active = false;
   if (current.has(slug)) {
     current.delete(slug);
@@ -96,25 +96,25 @@ export function toggleShoppingRecipe(slug: string): boolean {
     current.add(slug);
     active = true;
   }
-  writeJson(STORAGE_KEYS.shoppingRecipes, Array.from(current));
+  writeJson(STORAGE_KEYS.groceryRecipes, Array.from(current));
   notifyStateChange();
   return active;
 }
 
-export function clearShoppingList(): string[] {
-  writeJson(STORAGE_KEYS.shoppingRecipes, []);
-  clearCheckedShoppingItems();
+export function clearGroceryList(): string[] {
+  writeJson(STORAGE_KEYS.groceryRecipes, []);
+  clearCheckedGroceryItems();
   notifyStateChange();
   return [];
 }
 
-export function getShoppingRecipeCount(validSlugs?: ReadonlySet<string>): number {
-  const slugs = getShoppingRecipes();
+export function getGroceryRecipeCount(validSlugs?: ReadonlySet<string>): number {
+  const slugs = getGroceryRecipes();
   return validSlugs ? slugs.filter((slug) => validSlugs.has(slug)).length : slugs.length;
 }
 
-export function getCheckedShoppingItems(): Record<string, boolean> {
-  const data = readJson<unknown>(STORAGE_KEYS.shoppingChecked, {});
+export function getCheckedGroceryItems(): Record<string, boolean> {
+  const data = readJson<unknown>(STORAGE_KEYS.groceryChecked, {});
   if (typeof data !== 'object' || data === null) return {};
   const result: Record<string, boolean> = {};
   for (const [k, v] of Object.entries(data)) {
@@ -123,18 +123,18 @@ export function getCheckedShoppingItems(): Record<string, boolean> {
   return result;
 }
 
-export function setShoppingItemChecked(itemKey: string, checked: boolean): void {
-  const current = getCheckedShoppingItems();
+export function setGroceryItemChecked(itemKey: string, checked: boolean): void {
+  const current = getCheckedGroceryItems();
   if (checked) {
     current[itemKey] = true;
   } else {
     delete current[itemKey];
   }
-  writeJson(STORAGE_KEYS.shoppingChecked, current);
+  writeJson(STORAGE_KEYS.groceryChecked, current);
 }
 
-export function clearCheckedShoppingItems(): void {
-  writeJson(STORAGE_KEYS.shoppingChecked, {});
+export function clearCheckedGroceryItems(): void {
+  writeJson(STORAGE_KEYS.groceryChecked, {});
 }
 
 export function notifyStateChange(): void {

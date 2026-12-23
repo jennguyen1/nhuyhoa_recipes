@@ -651,7 +651,7 @@ main {
   flex-wrap: wrap;
 }
 
-.shopping-inline-actions {
+.grocery-inline-actions {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
@@ -850,7 +850,7 @@ body.cook-mode .gallery-section {
   color: var(--text-muted);
 }
 
-/* Favorites & Shopping List Page */
+/* Favorites & Grocery List Page */
 .list-card {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -861,7 +861,7 @@ body.cook-mode .gallery-section {
   gap: 0.7rem;
 }
 
-.shopping-recipe-list {
+.grocery-recipe-list {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -870,7 +870,7 @@ body.cook-mode .gallery-section {
   gap: 0.45rem;
 }
 
-.shopping-recipe-item {
+.grocery-recipe-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -881,20 +881,20 @@ body.cook-mode .gallery-section {
   font-size: 0.88rem;
 }
 
-.shopping-grid {
+.grocery-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
   gap: 1rem;
 }
 
-.shopping-export-controls {
+.grocery-export-controls {
   display: flex;
   align-items: center;
   gap: 0.5rem 0.75rem;
   flex-wrap: wrap;
 }
 
-.shopping-export-toggle {
+.grocery-export-toggle {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
@@ -904,7 +904,7 @@ body.cook-mode .gallery-section {
   user-select: none;
 }
 
-.shopping-export-toggle input[type='checkbox'] {
+.grocery-export-toggle input[type='checkbox'] {
   width: 1rem;
   height: 1rem;
   accent-color: var(--accent);
