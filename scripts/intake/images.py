@@ -277,28 +277,6 @@ def apply_local_recipe_photos(
     )
 
 
-def save_local_recipe_photos(
-    slug: str,
-    source_paths: Sequence[Path],
-    images_root: Path,
-    *,
-    slot: int | None = None,
-    replace_all: bool = False,
-    rotate_cw: int = 0,
-    dry_run: bool = False,
-) -> list[Path]:
-    """Convert local image files into `images_root/<slug>/<n>.webp`."""
-    return apply_local_recipe_photos(
-        slug,
-        source_paths,
-        images_root,
-        slot=slot,
-        replace_all=replace_all,
-        rotate_cw=rotate_cw,
-        dry_run=dry_run,
-    ).saved_paths
-
-
 def delete_local_recipe_photo(
     slug: str,
     slot: int,
@@ -398,10 +376,3 @@ def audit_images_root(
         empty_dirs=empty_dirs,
         non_conforming_entries=non_conforming_entries,
     )
-
-
-def find_orphaned_image_dirs(
-    images_root: Path, db_slugs: set[str]
-) -> list[Path]:
-    """Return `images_root/<slug>/` directories whose name is not in `db_slugs`."""
-    return audit_images_root(images_root, db_slugs).orphaned_dirs

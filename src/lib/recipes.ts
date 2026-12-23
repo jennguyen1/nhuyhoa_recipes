@@ -151,11 +151,6 @@ export async function getAllRecipes(): Promise<Recipe[]> {
   });
 }
 
-export async function getRecipeBySlug(slug: string): Promise<Recipe | undefined> {
-  const recipes = await getAllRecipes();
-  return recipes.find((recipe) => recipe.slug === slug);
-}
-
 export interface TagCount {
   tag: string;
   count: number;
@@ -215,11 +210,6 @@ export async function getGroupedTags(): Promise<{
   otherTags.sort(compareTagCounts);
 
   return { mealTags, otherTags };
-}
-
-export async function getRecipesByTag(tag: string): Promise<Recipe[]> {
-  const recipes = await getAllRecipes();
-  return recipes.filter((recipe) => recipe.tags.includes(tag));
 }
 
 export function getSearchableText(recipe: Recipe): string {

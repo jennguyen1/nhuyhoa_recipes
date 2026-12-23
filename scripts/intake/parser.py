@@ -10,21 +10,6 @@ from urllib.parse import parse_qs, urlparse
 
 from .slugify import slugify_recipe_title
 
-SHEET_HEADERS: tuple[str, ...] = (
-    "Timestamp",
-    "Email Address",
-    "New or Update",
-    "Recipe Name",
-    "Recipe Type",
-    "Recipe Tags",
-    "Photo(s)",
-    "Ingredients - Meat",
-    "Ingredients - Veggie",
-    "Ingredients - Fruit",
-    "Ingredients - Other",
-    "Instructions",
-)
-
 INGREDIENT_COLUMNS: tuple[tuple[str, str], ...] = (
     ("Ingredients - Meat", "meat"),
     ("Ingredients - Veggie", "veggie"),

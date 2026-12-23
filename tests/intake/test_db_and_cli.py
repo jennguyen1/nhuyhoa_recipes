@@ -17,8 +17,15 @@ from scripts.intake.cli import IntakeSummary, _write_github_outputs, main as int
 from scripts.intake.db import (
     fetch_existing_slugs,
     insert_recipe_atomic,
-    recipe_exists,
 )
+
+
+def _recipe_exists(conn, recipe_name: str) -> bool:
+    row = conn.execute(
+        "SELECT COUNT(*) FROM recipes WHERE recipe = ?",
+        [recipe_name],
+    ).fetchone()
+    return bool(row and int(row[0]) > 0)
 from scripts.intake.parser import ParsedRecipe
 from scripts.intake.sheets_drive import (
     ADDED_TAB,
@@ -88,7 +95,7 @@ class DbAndCliTests(unittest.TestCase):
                 photo_file_ids=(),
             )
             insert_recipe_atomic(conn, recipe)
-            self.assertTrue(recipe_exists(conn, "Mom's Phở"))
+            self.assertTrue(_recipe_exists(conn, "Mom's Phở"))
             self.assertEqual(fetch_existing_slugs(conn), {"moms-pho"})
 
             # Force a failure inside the 4-table transaction (NULL instruction violates NOT NULL)
@@ -106,7 +113,7 @@ class DbAndCliTests(unittest.TestCase):
             with self.assertRaises(sqlite3.IntegrityError):
                 insert_recipe_atomic(conn, bad_recipe)
 
-            self.assertFalse(recipe_exists(conn, "Broken Recipe"))
+            self.assertFalse(_recipe_exists(conn, "Broken Recipe"))
             tag_rows = conn.execute(
                 "SELECT COUNT(*) FROM tags WHERE recipe = ?", ["Broken Recipe"]
             ).fetchone()[0]
@@ -207,7 +214,7 @@ class DbAndCliTests(unittest.TestCase):
                 self.assertEqual(summary.added, ["Cơm Tấm"])
                 self.assertEqual(len(summary.skipped), 3)
                 self.assertEqual(summary.errors, [])
-                self.assertTrue(recipe_exists(conn, "Cơm Tấm"))
+                self.assertTrue(_recipe_exists(conn, "Cơm Tấm"))
                 self.assertEqual(workspace.deleted_rows, [5, 4, 3, 2])
                 self.assertEqual(len(workspace.appended[ADDED_TAB]), 1)
                 self.assertEqual(len(workspace.appended[SKIPPED_TAB]), 3)
@@ -254,7 +261,7 @@ class DbAndCliTests(unittest.TestCase):
                     dry_run=True,
                 )
                 self.assertEqual(summary.added, ["Bánh Mì"])
-                self.assertFalse(recipe_exists(conn, "Bánh Mì"))
+                self.assertFalse(_recipe_exists(conn, "Bánh Mì"))
                 self.assertEqual(workspace.appended, {})
                 self.assertEqual(workspace.deleted_rows, [])
         finally:
@@ -288,7 +295,7 @@ class DbAndCliTests(unittest.TestCase):
                 photo_file_ids=(),
             )
             insert_recipe_atomic(conn, good)
-            self.assertTrue(recipe_exists(conn, "Mom's Phở"))
+            self.assertTrue(_recipe_exists(conn, "Mom's Phở"))
             self.assertEqual(fetch_existing_slugs(conn), {"moms-pho"})
 
             broken = ParsedRecipe(
@@ -305,7 +312,7 @@ class DbAndCliTests(unittest.TestCase):
             with self.assertRaises(duckdb.ConstraintException):
                 insert_recipe_atomic(conn, broken)
 
-            self.assertFalse(recipe_exists(conn, "Broken DuckDB Recipe"))
+            self.assertFalse(_recipe_exists(conn, "Broken DuckDB Recipe"))
             tag_count = conn.execute(
                 "SELECT COUNT(*) FROM tags WHERE recipe = ?", ["Broken DuckDB Recipe"]
             ).fetchone()[0]

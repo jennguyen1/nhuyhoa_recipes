@@ -17,7 +17,6 @@ from scripts.intake.images import (
     ingest_recipe_photos,
     next_image_index,
     process_image_bytes,
-    save_local_recipe_photos,
 )
 
 
@@ -150,11 +149,11 @@ class ImageTests(unittest.TestCase):
 
             local_src = root / "source.jpg"
             local_src.write_bytes(valid_jpeg)
-            planned = save_local_recipe_photos("pho-bo", [local_src], root, dry_run=True)
+            planned = apply_local_recipe_photos("pho-bo", [local_src], root, dry_run=True).saved_paths
             self.assertEqual([p.name for p in planned], ["3.webp"])
             self.assertFalse(planned[0].exists())
 
-            written = save_local_recipe_photos("pho-bo", [local_src], root)
+            written = apply_local_recipe_photos("pho-bo", [local_src], root).saved_paths
             self.assertEqual([p.name for p in written], ["3.webp"])
             self.assertTrue(written[0].exists())
 
@@ -199,7 +198,7 @@ class ImageTests(unittest.TestCase):
             src_b.write_bytes(_make_jpeg_with_exif(120, 80, orientation=1, color=(40, 50, 60)))
             src_new.write_bytes(_make_jpeg_with_exif(80, 120, orientation=1, color=(200, 10, 10)))
 
-            save_local_recipe_photos("banh-bao", [src_a, src_b], root)
+            apply_local_recipe_photos("banh-bao", [src_a, src_b], root)
             first_bytes = (root / "banh-bao" / "1.webp").read_bytes()
 
             dry = apply_local_recipe_photos("banh-bao", [src_new], root, slot=2, dry_run=True)
@@ -236,7 +235,7 @@ class ImageTests(unittest.TestCase):
                 src.write_bytes(_make_jpeg_with_exif(100, 80, orientation=1))
             src_rep.write_bytes(_make_jpeg_with_exif(90, 90, orientation=1, color=(20, 200, 20)))
 
-            save_local_recipe_photos("pho-bo", [src_1, src_2, src_3], root)
+            apply_local_recipe_photos("pho-bo", [src_1, src_2, src_3], root)
             non_canonical = root / "pho-bo" / "notes.txt"
             non_canonical.write_text("keep-me", encoding="utf-8")
 
@@ -266,11 +265,11 @@ class ImageTests(unittest.TestCase):
 
             # New folder batch failure leaves no files or empty directory behind
             with self.assertRaises(Exception):
-                save_local_recipe_photos("new-dish", [good, bad], root)
+                apply_local_recipe_photos("new-dish", [good, bad], root)
             self.assertFalse((root / "new-dish").exists())
 
             # Existing folder replace_all failure preserves existing 1.webp and 2.webp
-            save_local_recipe_photos("existing-dish", [good, good], root)
+            apply_local_recipe_photos("existing-dish", [good, good], root)
             orig_1 = (root / "existing-dish" / "1.webp").read_bytes()
             orig_2 = (root / "existing-dish" / "2.webp").read_bytes()
             with self.assertRaises(Exception):
@@ -286,11 +285,11 @@ class ImageTests(unittest.TestCase):
             empty_file = root / "empty.jpg"
             empty_file.write_bytes(b"")
             with self.assertRaises(ValueError):
-                save_local_recipe_photos("existing-dish", [empty_file], root, dry_run=True)
+                apply_local_recipe_photos("existing-dish", [empty_file], root, dry_run=True)
 
             with mock.patch("scripts.intake.images.MAX_IMAGE_BYTES", 10):
                 with self.assertRaises(ValueError):
-                    save_local_recipe_photos("existing-dish", [good], root, dry_run=True)
+                    apply_local_recipe_photos("existing-dish", [good], root, dry_run=True)
 
     def test_add_photo_cli_slot_replace_all_and_rotate(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -355,7 +354,7 @@ class ImageTests(unittest.TestCase):
             src_2.write_bytes(_make_jpeg_with_exif(100, 80, orientation=1, color=(200, 10, 10)))
             src_3.write_bytes(_make_jpeg_with_exif(100, 80, orientation=1, color=(10, 200, 10)))
 
-            save_local_recipe_photos("bun-bo", [src_1, src_2, src_3], root)
+            apply_local_recipe_photos("bun-bo", [src_1, src_2, src_3], root)
             bytes_1 = (root / "bun-bo" / "1.webp").read_bytes()
             bytes_3 = (root / "bun-bo" / "3.webp").read_bytes()
 
@@ -397,7 +396,7 @@ class ImageTests(unittest.TestCase):
             root = Path(tmp)
             src_1 = root / "s1.jpg"
             src_1.write_bytes(_make_jpeg_with_exif(100, 80, orientation=1))
-            save_local_recipe_photos("cha-gio", [src_1], root)
+            apply_local_recipe_photos("cha-gio", [src_1], root)
             notes = root / "cha-gio" / "notes.txt"
             notes.write_text("keep", encoding="utf-8")
 

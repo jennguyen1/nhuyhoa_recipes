@@ -48,10 +48,6 @@ export function getFavorites(): string[] {
   return Array.isArray(data) ? data.filter((item): item is string => typeof item === 'string') : [];
 }
 
-export function isFavorite(slug: string): boolean {
-  return getFavorites().includes(slug);
-}
-
 export function toggleFavorite(slug: string): boolean {
   const current = new Set(getFavorites());
   let active = false;
@@ -70,10 +66,6 @@ export function toggleFavorite(slug: string): boolean {
 export function getShoppingRecipes(): string[] {
   const data = readJson<unknown>(STORAGE_KEYS.shoppingRecipes, []);
   return Array.isArray(data) ? data.filter((item): item is string => typeof item === 'string') : [];
-}
-
-export function isInShoppingList(slug: string): boolean {
-  return getShoppingRecipes().includes(slug);
 }
 
 export function addRecipeToShoppingList(slug: string): string[] {
