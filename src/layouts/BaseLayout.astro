@@ -11,7 +11,7 @@ interface Props {
 
 const {
   title = 'nhuyhoa recipes',
-  description = 'Family recipes, tags, favorites, and shopping lists.',
+  description = "nhuyhoa's family recipes, all in one place. Browse by tag, save your favorites, and build a shopping list.",
   activeNav = 'recipes',
 } = Astro.props;
 
@@ -59,7 +59,19 @@ const serializedValidSlugs = JSON.stringify(validRecipeSlugs).replace(/</g, '\\u
           <span>nhuyhoa recipes</span>
         </a>
 
-        <nav class="nav-links" aria-label="Main navigation">
+        <button
+          id="menu-toggle"
+          type="button"
+          class="menu-toggle"
+          aria-label="Menu"
+          aria-expanded="false"
+          aria-controls="site-nav"
+        >
+          <span class="menu-icon" aria-hidden="true"><span></span><span></span><span></span></span>
+          <span id="menu-dot" class="menu-dot" hidden></span>
+        </button>
+
+        <nav id="site-nav" class="nav-links" aria-label="Main navigation">
           <a
             href={withBase('/')}
             class:list={['nav-link', { active: activeNav === 'recipes' }]}
@@ -122,6 +134,33 @@ const serializedValidSlugs = JSON.stringify(validRecipeSlugs).replace(/</g, '\\u
 
       const themeBtn = document.getElementById('theme-toggle');
       const shoppingBadge = document.getElementById('nav-shopping-badge');
+      const menuBtn = document.getElementById('menu-toggle');
+      const menuDot = document.getElementById('menu-dot');
+      const siteNav = document.getElementById('site-nav');
+
+      function setMenuOpen(open: boolean) {
+        if (!menuBtn || !siteNav) return;
+        siteNav.classList.toggle('open', open);
+        menuBtn.classList.toggle('open', open);
+        menuBtn.setAttribute('aria-expanded', String(open));
+      }
+
+      menuBtn?.addEventListener('click', () => {
+        setMenuOpen(menuBtn.getAttribute('aria-expanded') !== 'true');
+      });
+      siteNav?.addEventListener('click', (event) => {
+        if (event.target instanceof Element && event.target.closest('a')) setMenuOpen(false);
+      });
+      document.addEventListener('click', (event) => {
+        const target = event.target;
+        if (target instanceof Node && !menuBtn?.contains(target) && !siteNav?.contains(target)) {
+          setMenuOpen(false);
+        }
+      });
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape') setMenuOpen(false);
+      });
+      window.matchMedia('(min-width: 721px)').addEventListener('change', () => setMenuOpen(false));
       let validSlugs: Set<string> | undefined;
       try {
         const raw = document.getElementById('valid-recipe-slugs')?.textContent;
@@ -166,6 +205,7 @@ const serializedValidSlugs = JSON.stringify(validRecipeSlugs).replace(/</g, '\\u
           const count = getShoppingRecipeCount(validSlugs);
           shoppingBadge.textContent = String(count);
           shoppingBadge.hidden = count === 0;
+          if (menuDot) menuDot.hidden = count === 0;
         }
       }
 
