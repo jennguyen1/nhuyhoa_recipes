@@ -409,12 +409,23 @@ class ImageTests(unittest.TestCase):
                 delete_local_recipe_photo("cha-gio", 1, root)
             with self.assertRaises(ValueError):
                 delete_local_recipe_photo("cha-gio", 0, root)
-            with self.assertRaises(SystemExit):
-                add_photo.main(["cha-gio", str(src_1), "--delete-slot", "1"])
-            with self.assertRaises(SystemExit):
-                add_photo.main(["cha-gio", "--delete-slot", "1", "--rotate", "90"])
-            with self.assertRaises(SystemExit):
-                add_photo.main(["cha-gio"])
+            with contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit):
+                    add_photo.main(["cha-gio", str(src_1), "--delete-slot", "1"])
+                with self.assertRaises(SystemExit):
+                    add_photo.main(["cha-gio", "--delete-slot", "1", "--rotate", "90"])
+                with self.assertRaises(SystemExit):
+                    add_photo.main(["cha-gio"])
+
+    def test_ingest_rejects_invalid_slug_and_process_rejects_empty_or_oversized(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with self.assertRaises(ValueError):
+                ingest_recipe_photos("../escape", ["id-1"], lambda _fid: b"x", root)
+            with self.assertRaises(ValueError):
+                process_image_bytes(b"", root / "empty.webp")
+            with self.assertRaises(ValueError):
+                process_image_bytes(b"x" * 20, root / "big.webp", max_bytes=10)
 
 
 if __name__ == "__main__":
