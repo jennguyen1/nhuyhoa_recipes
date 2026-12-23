@@ -180,9 +180,10 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
           wakeStatus.textContent = 'Cook Mode on • Screen staying awake';
         }
         wakeLock.addEventListener('release', () => {
-          if (!cookModeEnabled && wakeStatus) {
-            wakeStatus.textContent = '';
-          }
+          if (!wakeStatus) return;
+          wakeStatus.textContent = cookModeEnabled
+            ? 'Cook Mode on (wake lock released).'
+            : '';
         });
       } catch {
         if (wakeStatus) {

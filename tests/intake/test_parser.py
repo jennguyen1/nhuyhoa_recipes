@@ -134,6 +134,21 @@ class ParserTests(unittest.TestCase):
         )
         self.assertEqual(dup_slug.status, "skip_duplicate_slug")
 
+        empty_body = validate_and_parse_row(
+            _base_row(
+                **{
+                    "Ingredients - Meat": "",
+                    "Ingredients - Veggie": "",
+                    "Ingredients - Fruit": "",
+                    "Ingredients - Other": "",
+                    "Instructions": "",
+                }
+            ),
+            trusted_emails={"cook@example.com"},
+            existing_slugs=set(),
+        )
+        self.assertEqual(empty_body.status, "skip_invalid_recipe")
+
     def test_validate_photo_only_update_row(self) -> None:
         clean_update = validate_and_parse_row(
             _base_row(

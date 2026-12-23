@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import io
+import logging
 import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable, Sequence
 from uuid import uuid4
+
+logger = logging.getLogger(__name__)
+_DECODERS_INITIALIZED = False
 
 MAX_LONG_EDGE = 1600
 WEBP_QUALITY = 82
@@ -38,6 +42,25 @@ class LocalPhotoResult:
     removed_dir: Path | None = None
 
 
+def _ensure_image_decoders():
+    """Initialize Pillow pixel limit and optional HEIF opener once per process."""
+    global _DECODERS_INITIALIZED
+    from PIL import Image, ImageOps
+
+    if not _DECODERS_INITIALIZED:
+        Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
+        try:
+            import pillow_heif
+
+            pillow_heif.register_heif_opener()
+        except ImportError:
+            logger.warning(
+                "pillow-heif is not installed; HEIC/HEIF photos cannot be decoded."
+            )
+        _DECODERS_INITIALIZED = True
+    return Image, ImageOps
+
+
 def _validate_slug(slug: str) -> None:
     if not re.fullmatch(r"[a-z0-9-]+", slug):
         raise ValueError(f"Invalid recipe slug: {slug!r}")
@@ -64,16 +87,7 @@ def process_image_bytes(
             f"Image exceeds max allowed size ({len(raw_bytes)} > {max_bytes} bytes)."
         )
 
-    from PIL import Image, ImageOps
-
-    try:
-        import pillow_heif
-
-        pillow_heif.register_heif_opener()
-    except ImportError:
-        pass
-
-    Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
+    Image, ImageOps = _ensure_image_decoders()
 
     dest_path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = dest_path.with_suffix(".webp.tmp")

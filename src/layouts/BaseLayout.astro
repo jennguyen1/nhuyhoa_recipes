@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css';
 import { withBase } from '../lib/paths';
+import { getAllRecipes } from '../lib/recipes';
 
 interface Props {
   title?: string;
@@ -13,6 +14,9 @@ const {
   description = 'Family recipes, tags, favorites, and shopping lists.',
   activeNav = 'recipes',
 } = Astro.props;
+
+const validRecipeSlugs = (await getAllRecipes()).map((recipe) => recipe.slug);
+const serializedValidSlugs = JSON.stringify(validRecipeSlugs).replace(/</g, '\\u003c');
 ---
 
 <!doctype html>
@@ -103,6 +107,8 @@ const {
       </div>
     </footer>
 
+    <script id="valid-recipe-slugs" type="application/json" set:html={serializedValidSlugs} />
+
     <script>
       import {
         getFavorites,
@@ -116,6 +122,18 @@ const {
 
       const themeBtn = document.getElementById('theme-toggle');
       const shoppingBadge = document.getElementById('nav-shopping-badge');
+      let validSlugs: Set<string> | undefined;
+      try {
+        const raw = document.getElementById('valid-recipe-slugs')?.textContent;
+        if (raw) {
+          const parsed = JSON.parse(raw) as unknown;
+          if (Array.isArray(parsed)) {
+            validSlugs = new Set(parsed.filter((s): s is string => typeof s === 'string'));
+          }
+        }
+      } catch {
+        // Leave validSlugs undefined if payload cannot be parsed
+      }
 
       function updateThemeButton() {
         if (!themeBtn) return;
@@ -145,7 +163,7 @@ const {
         });
 
         if (shoppingBadge) {
-          const count = getShoppingRecipeCount();
+          const count = getShoppingRecipeCount(validSlugs);
           shoppingBadge.textContent = String(count);
           shoppingBadge.hidden = count === 0;
         }

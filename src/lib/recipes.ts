@@ -139,11 +139,14 @@ export async function getAllRecipes(): Promise<Recipe[]> {
     const slug = slugifyRecipeTitle(recipe.title) || recipe.slug;
     const mealTag = normalizeTag(recipe.meal_type);
     const normalizedTags = recipe.tags.map(normalizeTag).filter(Boolean);
+    const uniqueTags = Array.from(
+      new Set(mealTag ? [mealTag, ...normalizedTags] : normalizedTags)
+    );
     return {
       ...recipe,
       slug,
       images: getRecipeImages(slug),
-      tags: mealTag ? [mealTag, ...normalizedTags] : normalizedTags,
+      tags: uniqueTags,
     };
   });
 }

@@ -293,6 +293,12 @@ def validate_and_parse_row(
             ingredients.append((i_type, item))
 
     instructions = parse_instruction_lines(row.get("Instructions"))
+    if not ingredients and not instructions:
+        return RowParseResult(
+            status="skip_invalid_recipe",
+            reason="New recipe has no ingredients and no instructions.",
+        )
+
     photo_ids, invalid_photo_refs = parse_drive_file_ids(row.get("Photo(s)"))
 
     return RowParseResult(

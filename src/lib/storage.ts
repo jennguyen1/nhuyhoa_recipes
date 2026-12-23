@@ -111,12 +111,14 @@ export function toggleShoppingRecipe(slug: string): boolean {
 
 export function clearShoppingList(): string[] {
   writeJson(STORAGE_KEYS.shoppingRecipes, []);
+  clearCheckedShoppingItems();
   notifyStateChange();
   return [];
 }
 
-export function getShoppingRecipeCount(): number {
-  return getShoppingRecipes().length;
+export function getShoppingRecipeCount(validSlugs?: ReadonlySet<string>): number {
+  const slugs = getShoppingRecipes();
+  return validSlugs ? slugs.filter((slug) => validSlugs.has(slug)).length : slugs.length;
 }
 
 export function getCheckedShoppingItems(): Record<string, boolean> {
