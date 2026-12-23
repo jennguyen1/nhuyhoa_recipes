@@ -24,7 +24,11 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
 );
 ---
 
-<BaseLayout title={`${recipe.title} | nhuyhoa recipes`} activeNav="recipes">
+<BaseLayout
+  title={`${recipe.title} | nhuyhoa recipes`}
+  description="ooh… can i have a bite?"
+  activeNav="recipes"
+>
   <p style="margin-bottom: 1rem;">
     <a href={withBase('/')}>&larr; Back to all recipes</a>
   </p>
@@ -55,12 +59,12 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
 
         <button
           type="button"
-          class="btn btn-soft js-shopping-btn"
+          class="btn btn-soft js-grocery-btn"
           data-slug={recipe.slug}
-          data-label="+ Add to Shopping List"
+          data-label="+ To Grocery List"
           aria-pressed="false"
         >
-          + Add to Shopping List
+          + To Grocery List
         </button>
 
         <button

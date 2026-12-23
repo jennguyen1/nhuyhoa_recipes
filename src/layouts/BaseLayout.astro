@@ -6,12 +6,12 @@ import { getAllRecipes } from '../lib/recipes';
 interface Props {
   title?: string;
   description?: string;
-  activeNav?: 'recipes' | 'tags' | 'shopping' | 'none';
+  activeNav?: 'recipes' | 'tags' | 'groceries' | 'none';
 }
 
 const {
   title = 'nhuyhoa recipes',
-  description = "nhuyhoa's family recipes, all in one place. Browse by tag, save your favorites, and build a shopping list.",
+  description = "&quot;I'm hungry, can we get takeout?&quot; — No, we have food at home. Family recipes, favorites, and grocery lists.",
   activeNav = 'recipes',
 } = Astro.props;
 
@@ -85,11 +85,11 @@ const serializedValidSlugs = JSON.stringify(validRecipeSlugs).replace(/</g, '\\u
             Tags
           </a>
           <a
-            href={withBase('/shopping')}
-            class:list={['nav-link', { active: activeNav === 'shopping' }]}
+            href={withBase('/groceries')}
+            class:list={['nav-link', { active: activeNav === 'groceries' }]}
           >
-            <span>Shopping List</span>
-            <span id="nav-shopping-badge" class="nav-badge" hidden>0</span>
+            <span>Grocery List</span>
+            <span id="nav-grocery-badge" class="nav-badge" hidden>0</span>
           </a>
           <button
             id="theme-toggle"
@@ -114,7 +114,7 @@ const serializedValidSlugs = JSON.stringify(validRecipeSlugs).replace(/</g, '\\u
         <span>nhuyhoa recipes</span>
         <span class="footer-sep" aria-hidden="true">&middot;</span>
         <a href={withBase('/hungry')} class="footer-hungry-link">
-          HUNGRY? LET&apos;S EAT! &rarr;
+          &lt;opens fridge&gt; &rarr;
         </a>
       </div>
     </footer>
@@ -124,16 +124,16 @@ const serializedValidSlugs = JSON.stringify(validRecipeSlugs).replace(/</g, '\\u
     <script>
       import {
         getFavorites,
-        getShoppingRecipeCount,
-        getShoppingRecipes,
+        getGroceryRecipeCount,
+        getGroceryRecipes,
         getTheme,
         setTheme,
         toggleFavorite,
-        toggleShoppingRecipe,
+        toggleGroceryRecipe,
       } from '../lib/storage';
 
       const themeBtn = document.getElementById('theme-toggle');
-      const shoppingBadge = document.getElementById('nav-shopping-badge');
+      const groceryBadge = document.getElementById('nav-grocery-badge');
       const menuBtn = document.getElementById('menu-toggle');
       const menuDot = document.getElementById('menu-dot');
       const siteNav = document.getElementById('site-nav');
@@ -191,20 +191,20 @@ const serializedValidSlugs = JSON.stringify(validRecipeSlugs).replace(/</g, '\\u
           btn.textContent = active ? '♥ Favorited' : '♡ Favorite';
         });
 
-        const shoppingSlugs = new Set(getShoppingRecipes());
-        document.querySelectorAll<HTMLButtonElement>('.js-shopping-btn').forEach((btn) => {
+        const grocerySlugs = new Set(getGroceryRecipes());
+        document.querySelectorAll<HTMLButtonElement>('.js-grocery-btn').forEach((btn) => {
           const slug = btn.dataset.slug;
           if (!slug) return;
-          const active = shoppingSlugs.has(slug);
-          const defaultLabel = btn.dataset.label ?? '+ Shopping List';
+          const active = grocerySlugs.has(slug);
+          const defaultLabel = btn.dataset.label ?? '+ Grocery List';
           btn.setAttribute('aria-pressed', String(active));
-          btn.textContent = active ? '✓ In Shopping List' : defaultLabel;
+          btn.textContent = active ? '✓ In Grocery List' : defaultLabel;
         });
 
-        if (shoppingBadge) {
-          const count = getShoppingRecipeCount(validSlugs);
-          shoppingBadge.textContent = String(count);
-          shoppingBadge.hidden = count === 0;
+        if (groceryBadge) {
+          const count = getGroceryRecipeCount(validSlugs);
+          groceryBadge.textContent = String(count);
+          groceryBadge.hidden = count === 0;
           if (menuDot) menuDot.hidden = count === 0;
         }
       }
@@ -229,11 +229,11 @@ const serializedValidSlugs = JSON.stringify(validRecipeSlugs).replace(/</g, '\\u
           return;
         }
 
-        const shoppingBtn = target.closest<HTMLButtonElement>('.js-shopping-btn');
-        if (shoppingBtn) {
-          const slug = shoppingBtn.dataset.slug;
+        const groceryBtn = target.closest<HTMLButtonElement>('.js-grocery-btn');
+        if (groceryBtn) {
+          const slug = groceryBtn.dataset.slug;
           if (slug) {
-            toggleShoppingRecipe(slug);
+            toggleGroceryRecipe(slug);
             syncSharedControls();
           }
         }
