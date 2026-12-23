@@ -20,8 +20,11 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
     <span class="hero-eyebrow">Fill the Fridge</span>
     <h1>Favorites &amp; Grocery List</h1>
     <p>
-      Everything here is saved locally in your browser. Bookmark your favorite recipes and add dishes to
-      generate a grocery list.
+      Keep your go-to meals bookmarked and build a grocery list so the next time someone opens the
+      fridge, there&apos;s actually something in there.
+    </p>
+    <p style="margin-top: 0.45rem; font-size: 0.85rem; color: var(--text-muted); font-style: italic;">
+      Saved locally in your browser&mdash;no account needed.
     </p>
   </section>
 
@@ -65,13 +68,17 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
           <input id="export-unchecked-only" type="checkbox" checked />
           <span>Export unchecked only</span>
         </label>
-        <button id="copy-grocery-btn" type="button" class="btn btn-sm btn-soft">
+        <button id="copy-grocery-btn" type="button" class="btn btn-sm btn-soft" style="min-width: 5.5rem;">
           Copy
         </button>
         <button id="reset-grocery-btn" type="button" class="btn btn-sm">
           Uncheck All
         </button>
-        <span id="grocery-export-status" class="wake-lock-status" aria-live="polite"></span>
+        <span
+          id="grocery-export-status"
+          aria-live="polite"
+          style="position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;"
+        ></span>
       </div>
     </div>
 
@@ -141,16 +148,23 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
 
     let statusTimer: number | undefined;
 
-    function showExportStatus(message: string) {
+    function showExportStatus(message: string, buttonLabel?: string) {
       const statusEl = exportStatusEl;
-      if (!statusEl) return;
-      statusEl.textContent = message;
+      if (statusEl) {
+        statusEl.textContent = message;
+      }
+      if (copyGroceryBtn && buttonLabel) {
+        copyGroceryBtn.textContent = buttonLabel;
+      }
       if (statusTimer !== undefined) {
         window.clearTimeout(statusTimer);
       }
       statusTimer = window.setTimeout(() => {
-        if (statusEl.textContent === message) {
+        if (statusEl && statusEl.textContent === message) {
           statusEl.textContent = '';
+        }
+        if (copyGroceryBtn && buttonLabel && copyGroceryBtn.textContent === buttonLabel) {
+          copyGroceryBtn.textContent = 'Copy';
         }
       }, 2600);
     }
@@ -457,7 +471,10 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
         return;
       }
       const ok = await copyText(text);
-      showExportStatus(ok ? 'Copied!' : 'Could not copy automatically.');
+      showExportStatus(
+        ok ? 'Copied!' : 'Could not copy automatically.',
+        ok ? 'Copied!' : 'Failed'
+      );
     });
 
     window.addEventListener('nhuyhoa:state-change', renderAll);

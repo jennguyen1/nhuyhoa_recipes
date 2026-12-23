@@ -129,7 +129,11 @@ main {
   gap: 1rem;
   min-height: 4.25rem;
   flex-wrap: wrap;
-  padding: 0.5rem 0;
+  padding-block: 0.5rem;
+}
+
+.recipe-toolbar .js-grocery-btn {
+  min-width: 11.5rem;
 }
 
 .brand {
