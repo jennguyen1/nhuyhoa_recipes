@@ -17,26 +17,23 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
 
 <BaseLayout title="Favorites & Shopping List | nhuyhoa recipes" activeNav="shopping">
   <section class="hero">
-    <span class="hero-eyebrow">Kitchen Organization</span>
+    <span class="hero-eyebrow">Fill the Fridgen</span>
     <h1>Favorites &amp; Shopping List</h1>
     <p>
-      Everything here is saved locally in your browser. Star your favorite recipes and add dishes to
-      generate a categorized grocery list.
+      Everything here is saved locally in your browser. Bookmark your favorite recipes and add dishes to
+      generate a grocery shopping list.
     </p>
   </section>
 
   <section class="panel" style="margin-bottom: 1.75rem;" aria-label="Saved favorites">
-    <div style="display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem;">
-      <h2 style="margin: 0;">Saved Favorites</h2>
-      <a href={withBase('/')} class="btn btn-sm btn-soft">Browse Recipes</a>
-    </div>
+    <h2 style="margin: 0 0 1rem;">Saved Favorites</h2>
     <div id="favorites-container"></div>
   </section>
 
   <section class="panel" style="margin-bottom: 1.75rem;" aria-label="Recipes in shopping list">
     <div style="display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem;">
       <h2 style="margin: 0;">Recipes in List</h2>
-      <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+      <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; max-width: 100%;">
         <select
           id="shopping-add-select"
           class="recipe-select"
@@ -60,7 +57,7 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
       <div>
         <h2 style="margin: 0;">Shopping List</h2>
         <p style="margin: 0.25rem 0 0; color: var(--text-muted); font-size: 0.9rem;">
-          Aggregated from your selected recipes and grouped into Meat, Veggie, Fruit, and Other.
+          Aggregated from selected recipes.
         </p>
       </div>
       <div class="shopping-export-controls">
