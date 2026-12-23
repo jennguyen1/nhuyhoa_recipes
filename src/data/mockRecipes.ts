@@ -5,7 +5,7 @@ export const mockRecipes: Recipe[] = [
     slug: 'thit-kho',
     title: 'Thịt Kho (Caramelized Pork Belly & Eggs)',
     meal_type: 'Dinner',
-    youtube: 'https://www.youtube.com/results?search_query=thit+kho+tau',
+    youtube: 'Aq5WXmQQooo',
     tags: ['vietnamese', 'comfort', 'braised', 'meal-prep'],
     images: [],
     ingredients: {
@@ -93,7 +93,6 @@ export const mockRecipes: Recipe[] = [
     slug: 'pho-bo-nhanh',
     title: 'Phở Bò Nhanh (Quick Weeknight Beef Noodle Soup)',
     meal_type: 'Dinner',
-    youtube: 'https://www.youtube.com/results?search_query=pho+bo',
     tags: ['vietnamese', 'soup', 'noodles', 'comfort'],
     images: [],
     ingredients: {

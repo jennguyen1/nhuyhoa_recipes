@@ -57,10 +57,19 @@ class ParserTests(unittest.TestCase):
         ids, invalid = parse_drive_file_ids(
             "https://drive.google.com/open?id=1AbCdEfGhIjKlMnOp, "
             "https://drive.google.com/file/d/2ZyXwVuTsRqPoNmLk/view?usp=sharing, "
+            "https://example.com/file/d/9NotGoogleHost123/view, "
+            "http://drive.google.com/open?id=8InsecureScheme12, "
             "not-a-valid-url"
         )
         self.assertEqual(ids, ("1AbCdEfGhIjKlMnOp", "2ZyXwVuTsRqPoNmLk"))
-        self.assertEqual(invalid, ("not-a-valid-url",))
+        self.assertEqual(
+            invalid,
+            (
+                "https://example.com/file/d/9NotGoogleHost123/view",
+                "http://drive.google.com/open?id=8InsecureScheme12",
+                "not-a-valid-url",
+            ),
+        )
 
     def test_validate_and_parse_valid_row(self) -> None:
         result = validate_and_parse_row(

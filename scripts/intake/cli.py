@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Protocol, Sequence
+from urllib.parse import quote
 
 from .db import (
     connect_motherduck,
@@ -28,6 +29,17 @@ from .sheets_drive import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+def _redact_secret(message: str, secret: str) -> str:
+    """Replace raw or URL-encoded occurrences of `secret` in error text."""
+    if not secret:
+        return message
+    redacted = message.replace(secret, "<RECIPE_SHEET_ID>")
+    encoded = quote(secret, safe="")
+    if encoded != secret:
+        redacted = redacted.replace(encoded, "<RECIPE_SHEET_ID>")
+    return redacted
 
 
 def _emit_warning(message: str) -> None:
@@ -375,6 +387,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             form_tab=args.form_tab,
             dry_run=args.dry_run,
         )
+    except Exception as exc:
+        logger.error(
+            "Intake aborted (%s): %s",
+            type(exc).__name__,
+            _redact_secret(str(exc), args.sheet_id),
+        )
+        return 1
     finally:
         db_conn.close()
 

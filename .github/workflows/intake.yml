@@ -13,10 +13,7 @@ on:
         type: boolean
         default: false
 
-permissions:
-  contents: write
-  pages: write
-  id-token: write
+permissions: {}
 
 concurrency:
   group: "recipe-intake"
@@ -24,6 +21,8 @@ concurrency:
 
 jobs:
   intake:
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     outputs:
       added: ${{ steps.intake.outputs.added }}
@@ -113,6 +112,10 @@ jobs:
   deploy:
     needs: intake
     if: (needs.intake.result == 'success' || needs.intake.result == 'failure') && needs.intake.outputs.should_deploy == 'true'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     uses: ./.github/workflows/deploy.yml
     with:
       ref: refs/heads/main

@@ -16,3 +16,16 @@ export function withBase(path: string): string {
 
   return `${base}/${cleanPath}`;
 }
+
+const YOUTUBE_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+
+/**
+ * Builds a canonical YouTube watch URL from a bare 11-character video ID stored in MotherDuck.
+ * Returns null when empty or invalid so unexpected values are never rendered into `href`.
+ */
+export function getYouTubeUrl(videoId?: string): string | null {
+  const id = videoId?.trim();
+  return id && YOUTUBE_ID_RE.test(id)
+    ? `https://www.youtube.com/watch?v=${id}`
+    : null;
+}

@@ -136,6 +136,7 @@ def ingest_recipe_photos(
     corrupt/unsupported images log warnings and are skipped so the recipe
     itself is still ingested.
     """
+    _validate_slug(slug)
     saved_paths: list[Path] = []
     warnings: list[str] = []
     target_dir = images_root / slug

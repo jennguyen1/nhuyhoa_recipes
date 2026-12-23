@@ -37,6 +37,7 @@ _INSTRUCTION_PREFIX_RE = re.compile(r"^(?:\d+[.)]|[-*•]+)\s+")
 _URL_DRIVE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{10,}$")
 _BARE_DRIVE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{20,}$")
 _DRIVE_PATH_ID_RE = re.compile(r"/(?:file/d|d)/([A-Za-z0-9_-]{10,})")
+_DRIVE_HOSTS = frozenset({"drive.google.com", "docs.google.com"})
 
 
 @dataclass(frozen=True)
@@ -147,7 +148,8 @@ def extract_drive_file_id(ref: str) -> str | None:
         return token
 
     parsed = urlparse(token)
-    if parsed.scheme in ("http", "https"):
+    hostname = (parsed.hostname or "").lower()
+    if parsed.scheme == "https" and hostname in _DRIVE_HOSTS:
         query_id = parse_qs(parsed.query).get("id")
         if query_id and _URL_DRIVE_ID_RE.match(query_id[0]):
             return query_id[0]
