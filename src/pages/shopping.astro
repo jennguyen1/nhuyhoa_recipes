@@ -17,7 +17,7 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
 
 <BaseLayout title="Favorites & Shopping List | nhuyhoa recipes" activeNav="shopping">
   <section class="hero">
-    <span class="hero-eyebrow">Fill the Fridgen</span>
+    <span class="hero-eyebrow">Fill the Fridge</span>
     <h1>Favorites &amp; Shopping List</h1>
     <p>
       Everything here is saved locally in your browser. Bookmark your favorite recipes and add dishes to
@@ -271,7 +271,7 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
         const empty = createEl(
           'p',
           undefined,
-          'No saved favorites yet. Click "Favorite" on any recipe card to star it here.'
+          'No saved favorites yet. Click "Favorite" on any recipe card to bookmark it here.'
         );
         empty.style.color = 'var(--text-muted)';
         empty.style.margin = '0';
@@ -371,7 +371,7 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
         const empty = createEl(
           'div',
           'empty-state',
-          'Add recipes above or from any recipe card to generate your categorized shopping list.'
+          'Add recipes above or from any recipe to generate your grocery shopping list.'
         );
         shoppingContainer.appendChild(empty);
         updateExportButton();
