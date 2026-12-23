@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Protocol, Sequence
+from urllib.parse import quote
 
 from .db import (
     connect_motherduck,
@@ -30,6 +31,17 @@ from .sheets_drive import (
 logger = logging.getLogger(__name__)
 
 
+def _redact_secret(message: str, secret: str) -> str:
+    """Replace raw or URL-encoded occurrences of `secret` in error text."""
+    if not secret:
+        return message
+    redacted = message.replace(secret, "<RECIPE_SHEET_ID>")
+    encoded = quote(secret, safe="")
+    if encoded != secret:
+        redacted = redacted.replace(encoded, "<RECIPE_SHEET_ID>")
+    return redacted
+
+
 def _emit_warning(message: str) -> None:
     """Log a warning and emit a GitHub Actions annotation when running in CI."""
     logger.warning(message)
@@ -40,6 +52,28 @@ def _emit_warning(message: str) -> None:
             .replace("\n", "%0A")
         )
         print(f"::warning::{escaped}")
+
+
+def _write_github_outputs(
+    summary: IntakeSummary, output_file: str | Path | None = None
+) -> None:
+    """Append intake result counters to `$GITHUB_OUTPUT` when available."""
+    raw_target = (
+        str(output_file)
+        if output_file is not None
+        else os.environ.get("GITHUB_OUTPUT", "")
+    ).strip()
+    if not raw_target:
+        return
+    lines = [
+        f"added={len(summary.added)}",
+        f"photos_updated={len(summary.photos_updated)}",
+        f"skipped={len(summary.skipped)}",
+        f"warnings={len(summary.warnings)}",
+        f"errors={len(summary.errors)}",
+    ]
+    with open(raw_target, "a", encoding="utf-8") as fh:
+        fh.write("\n".join(lines) + "\n")
 
 
 class IntakeWorkspaceClient(Protocol):
@@ -68,6 +102,29 @@ class IntakeSummary:
     orphaned_image_dirs: list[Path] = field(default_factory=list)
 
 
+def _log_added_row(
+    *,
+    workspace: IntakeWorkspaceClient,
+    row_number: int,
+    recipe_name: str,
+    log_row: list[str],
+    summary: IntakeSummary,
+    rows_to_delete: list[int],
+) -> None:
+    try:
+        workspace.append_rows(ADDED_TAB, [log_row])
+    except Exception as exc:
+        err_msg = (
+            f"Failed to log row {row_number} ({recipe_name}) to '{ADDED_TAB}': "
+            f"{type(exc).__name__}: {exc}"
+        )
+        logger.error(err_msg)
+        summary.errors.append(err_msg)
+        # Keep row in Form Responses so it is never deleted without an audit log entry.
+        return
+    rows_to_delete.append(row_number)
+
+
 def _process_photo_update_row(
     *,
     photo_update: ParsedPhotoUpdate,
@@ -81,7 +138,6 @@ def _process_photo_update_row(
     workspace: IntakeWorkspaceClient,
     images_root: Path,
     summary: IntakeSummary,
-    added_log_rows: list[list[str]],
     skipped_log_rows: list[list[str]],
     rows_to_delete: list[int],
 ) -> None:
@@ -124,16 +180,20 @@ def _process_photo_update_row(
         return
 
     summary.photos_updated.append(photo_update.recipe)
-    added_log_rows.append(
-        [
+    _log_added_row(
+        workspace=workspace,
+        row_number=row_number,
+        recipe_name=photo_update.recipe,
+        log_row=[
             photo_update.timestamp,
             photo_update.recipe,
             photo_update.slug,
             now_iso,
             " | ".join(["Photo-only Update", *row_warnings]),
-        ]
+        ],
+        summary=summary,
+        rows_to_delete=rows_to_delete,
     )
-    rows_to_delete.append(row_number)
 
 
 def run_intake(
@@ -144,9 +204,11 @@ def run_intake(
     trusted_emails: set[str],
     form_tab: str = DEFAULT_FORM_TAB,
     dry_run: bool = False,
+    summary: IntakeSummary | None = None,
 ) -> IntakeSummary:
     """Run one end-to-end Google Sheet -> MotherDuck + WebP intake pass."""
-    summary = IntakeSummary()
+    if summary is None:
+        summary = IntakeSummary()
     now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     existing_slugs = fetch_existing_slugs(db_conn)
@@ -157,7 +219,6 @@ def run_intake(
         workspace.ensure_tab_with_headers(ADDED_TAB, ADDED_HEADERS)
         workspace.ensure_tab_with_headers(SKIPPED_TAB, SKIPPED_HEADERS)
 
-    added_log_rows: list[list[str]] = []
     skipped_log_rows: list[list[str]] = []
     rows_to_delete: list[int] = []
 
@@ -189,7 +250,6 @@ def run_intake(
                 workspace=workspace,
                 images_root=images_root,
                 summary=summary,
-                added_log_rows=added_log_rows,
                 skipped_log_rows=skipped_log_rows,
                 rows_to_delete=rows_to_delete,
             )
@@ -216,6 +276,9 @@ def run_intake(
         ]
 
         if dry_run:
+            for warn in row_warnings:
+                _emit_warning(warn)
+                summary.warnings.append(warn)
             summary.added.append(recipe.recipe)
             existing_slugs.add(recipe.slug)
             continue
@@ -247,20 +310,22 @@ def run_intake(
 
         existing_slugs.add(recipe.slug)
         summary.added.append(recipe.recipe)
-        added_log_rows.append(
-            [
+        _log_added_row(
+            workspace=workspace,
+            row_number=row.row_number,
+            recipe_name=recipe.recipe,
+            log_row=[
                 recipe.timestamp,
                 recipe.recipe,
                 recipe.slug,
                 now_iso,
                 " | ".join(row_warnings),
-            ]
+            ],
+            summary=summary,
+            rows_to_delete=rows_to_delete,
         )
-        rows_to_delete.append(row.row_number)
 
     if not dry_run:
-        if added_log_rows:
-            workspace.append_rows(ADDED_TAB, added_log_rows)
         if skipped_log_rows:
             workspace.append_rows(SKIPPED_TAB, skipped_log_rows)
         if rows_to_delete:
@@ -344,17 +409,28 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     workspace = GoogleWorkspaceClient(args.sheet_id)
     db_conn = connect_motherduck(args.db)
+    summary = IntakeSummary()
     try:
-        summary = run_intake(
+        run_intake(
             workspace=workspace,
             db_conn=db_conn,
             images_root=args.images_root,
             trusted_emails=trusted_emails,
             form_tab=args.form_tab,
             dry_run=args.dry_run,
+            summary=summary,
         )
+    except Exception as exc:
+        err_msg = (
+            f"Intake aborted ({type(exc).__name__}): "
+            f"{_redact_secret(str(exc), args.sheet_id)}"
+        )
+        logger.error(err_msg)
+        summary.errors.append(err_msg)
+        return 1
     finally:
         db_conn.close()
+        _write_github_outputs(summary)
 
     logger.info(
         "Intake complete: added=%d photos_updated=%d skipped=%d warnings=%d errors=%d",

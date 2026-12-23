@@ -178,7 +178,7 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
               name: item,
               details: [],
             };
-            if (recipe.title) {
+            if (recipe.title && !entry.details.includes(recipe.title)) {
               entry.details.push(recipe.title);
             }
             aggregated.set(normName, entry);
@@ -244,10 +244,14 @@ const serializedCategories = JSON.stringify(INGREDIENT_CATEGORIES).replace(/</g,
       textarea.style.position = 'fixed';
       textarea.style.opacity = '0';
       document.body.appendChild(textarea);
-      textarea.select();
-      const ok = document.execCommand('copy');
-      document.body.removeChild(textarea);
-      return ok;
+      try {
+        textarea.select();
+        return document.execCommand('copy');
+      } catch {
+        return false;
+      } finally {
+        document.body.removeChild(textarea);
+      }
     }
 
     function createEl<K extends keyof HTMLElementTagNameMap>(

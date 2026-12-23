@@ -1,6 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { withBase } from '../../lib/paths';
+import { getYouTubeUrl, withBase } from '../../lib/paths';
 import { getAllRecipes, INGREDIENT_CATEGORIES } from '../../lib/recipes';
 import type { Recipe } from '../../types/recipe';
 
@@ -18,6 +18,7 @@ interface Props {
 
 const { recipe } = Astro.props;
 const images = recipe.images.map((src) => withBase(src));
+const youtubeUrl = getYouTubeUrl(recipe.youtube);
 const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
   ({ key }) => recipe.ingredients[key].length > 0
 );
@@ -72,9 +73,9 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
         </button>
 
         {
-          recipe.youtube && (
+          youtubeUrl && (
             <a
-              href={recipe.youtube}
+              href={youtubeUrl}
               target="_blank"
               rel="noopener noreferrer"
               class="btn"
@@ -179,9 +180,10 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
           wakeStatus.textContent = 'Cook Mode on • Screen staying awake';
         }
         wakeLock.addEventListener('release', () => {
-          if (!cookModeEnabled && wakeStatus) {
-            wakeStatus.textContent = '';
-          }
+          if (!wakeStatus) return;
+          wakeStatus.textContent = cookModeEnabled
+            ? 'Cook Mode on (wake lock released).'
+            : '';
         });
       } catch {
         if (wakeStatus) {

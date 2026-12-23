@@ -10,21 +10,6 @@ from urllib.parse import parse_qs, urlparse
 
 from .slugify import slugify_recipe_title
 
-SHEET_HEADERS: tuple[str, ...] = (
-    "Timestamp",
-    "Email Address",
-    "New or Update",
-    "Recipe Name",
-    "Recipe Type",
-    "Recipe Tags",
-    "Photo(s)",
-    "Ingredients - Meat",
-    "Ingredients - Veggie",
-    "Ingredients - Fruit",
-    "Ingredients - Other",
-    "Instructions",
-)
-
 INGREDIENT_COLUMNS: tuple[tuple[str, str], ...] = (
     ("Ingredients - Meat", "meat"),
     ("Ingredients - Veggie", "veggie"),
@@ -37,6 +22,7 @@ _INSTRUCTION_PREFIX_RE = re.compile(r"^(?:\d+[.)]|[-*•]+)\s+")
 _URL_DRIVE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{10,}$")
 _BARE_DRIVE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{20,}$")
 _DRIVE_PATH_ID_RE = re.compile(r"/(?:file/d|d)/([A-Za-z0-9_-]{10,})")
+_DRIVE_HOSTS = frozenset({"drive.google.com", "docs.google.com"})
 
 
 @dataclass(frozen=True)
@@ -147,7 +133,8 @@ def extract_drive_file_id(ref: str) -> str | None:
         return token
 
     parsed = urlparse(token)
-    if parsed.scheme in ("http", "https"):
+    hostname = (parsed.hostname or "").lower()
+    if parsed.scheme == "https" and hostname in _DRIVE_HOSTS:
         query_id = parse_qs(parsed.query).get("id")
         if query_id and _URL_DRIVE_ID_RE.match(query_id[0]):
             return query_id[0]
@@ -291,6 +278,12 @@ def validate_and_parse_row(
             ingredients.append((i_type, item))
 
     instructions = parse_instruction_lines(row.get("Instructions"))
+    if not ingredients and not instructions:
+        return RowParseResult(
+            status="skip_invalid_recipe",
+            reason="New recipe has no ingredients and no instructions.",
+        )
+
     photo_ids, invalid_photo_refs = parse_drive_file_ids(row.get("Photo(s)"))
 
     return RowParseResult(

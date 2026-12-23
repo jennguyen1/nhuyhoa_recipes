@@ -57,10 +57,19 @@ class ParserTests(unittest.TestCase):
         ids, invalid = parse_drive_file_ids(
             "https://drive.google.com/open?id=1AbCdEfGhIjKlMnOp, "
             "https://drive.google.com/file/d/2ZyXwVuTsRqPoNmLk/view?usp=sharing, "
+            "https://example.com/file/d/9NotGoogleHost123/view, "
+            "http://drive.google.com/open?id=8InsecureScheme12, "
             "not-a-valid-url"
         )
         self.assertEqual(ids, ("1AbCdEfGhIjKlMnOp", "2ZyXwVuTsRqPoNmLk"))
-        self.assertEqual(invalid, ("not-a-valid-url",))
+        self.assertEqual(
+            invalid,
+            (
+                "https://example.com/file/d/9NotGoogleHost123/view",
+                "http://drive.google.com/open?id=8InsecureScheme12",
+                "not-a-valid-url",
+            ),
+        )
 
     def test_validate_and_parse_valid_row(self) -> None:
         result = validate_and_parse_row(
@@ -124,6 +133,21 @@ class ParserTests(unittest.TestCase):
             existing_slugs={"pho-bo"},
         )
         self.assertEqual(dup_slug.status, "skip_duplicate_slug")
+
+        empty_body = validate_and_parse_row(
+            _base_row(
+                **{
+                    "Ingredients - Meat": "",
+                    "Ingredients - Veggie": "",
+                    "Ingredients - Fruit": "",
+                    "Ingredients - Other": "",
+                    "Instructions": "",
+                }
+            ),
+            trusted_emails={"cook@example.com"},
+            existing_slugs=set(),
+        )
+        self.assertEqual(empty_body.status, "skip_invalid_recipe")
 
     def test_validate_photo_only_update_row(self) -> None:
         clean_update = validate_and_parse_row(

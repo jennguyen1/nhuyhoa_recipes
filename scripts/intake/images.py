@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import io
+import logging
 import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable, Sequence
 from uuid import uuid4
+
+logger = logging.getLogger(__name__)
+_DECODERS_INITIALIZED = False
 
 MAX_LONG_EDGE = 1600
 WEBP_QUALITY = 82
@@ -38,6 +42,25 @@ class LocalPhotoResult:
     removed_dir: Path | None = None
 
 
+def _ensure_image_decoders():
+    """Initialize Pillow pixel limit and optional HEIF opener once per process."""
+    global _DECODERS_INITIALIZED
+    from PIL import Image, ImageOps
+
+    if not _DECODERS_INITIALIZED:
+        Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
+        try:
+            import pillow_heif
+
+            pillow_heif.register_heif_opener()
+        except ImportError:
+            logger.warning(
+                "pillow-heif is not installed; HEIC/HEIF photos cannot be decoded."
+            )
+        _DECODERS_INITIALIZED = True
+    return Image, ImageOps
+
+
 def _validate_slug(slug: str) -> None:
     if not re.fullmatch(r"[a-z0-9-]+", slug):
         raise ValueError(f"Invalid recipe slug: {slug!r}")
@@ -64,16 +87,7 @@ def process_image_bytes(
             f"Image exceeds max allowed size ({len(raw_bytes)} > {max_bytes} bytes)."
         )
 
-    from PIL import Image, ImageOps
-
-    try:
-        import pillow_heif
-
-        pillow_heif.register_heif_opener()
-    except ImportError:
-        pass
-
-    Image.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
+    Image, ImageOps = _ensure_image_decoders()
 
     dest_path.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = dest_path.with_suffix(".webp.tmp")
@@ -136,6 +150,7 @@ def ingest_recipe_photos(
     corrupt/unsupported images log warnings and are skipped so the recipe
     itself is still ingested.
     """
+    _validate_slug(slug)
     saved_paths: list[Path] = []
     warnings: list[str] = []
     target_dir = images_root / slug
@@ -262,28 +277,6 @@ def apply_local_recipe_photos(
     )
 
 
-def save_local_recipe_photos(
-    slug: str,
-    source_paths: Sequence[Path],
-    images_root: Path,
-    *,
-    slot: int | None = None,
-    replace_all: bool = False,
-    rotate_cw: int = 0,
-    dry_run: bool = False,
-) -> list[Path]:
-    """Convert local image files into `images_root/<slug>/<n>.webp`."""
-    return apply_local_recipe_photos(
-        slug,
-        source_paths,
-        images_root,
-        slot=slot,
-        replace_all=replace_all,
-        rotate_cw=rotate_cw,
-        dry_run=dry_run,
-    ).saved_paths
-
-
 def delete_local_recipe_photo(
     slug: str,
     slot: int,
@@ -383,10 +376,3 @@ def audit_images_root(
         empty_dirs=empty_dirs,
         non_conforming_entries=non_conforming_entries,
     )
-
-
-def find_orphaned_image_dirs(
-    images_root: Path, db_slugs: set[str]
-) -> list[Path]:
-    """Return `images_root/<slug>/` directories whose name is not in `db_slugs`."""
-    return audit_images_root(images_root, db_slugs).orphaned_dirs

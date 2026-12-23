@@ -13,18 +13,26 @@ import duckdb
 from PIL import Image
 
 from scripts.intake.add_photo import main as add_photo_main
-from scripts.intake.cli import run_intake
+from scripts.intake.cli import IntakeSummary, _write_github_outputs, main as intake_main, run_intake
 from scripts.intake.db import (
     fetch_existing_slugs,
     insert_recipe_atomic,
-    recipe_exists,
 )
+
+
+def _recipe_exists(conn, recipe_name: str) -> bool:
+    row = conn.execute(
+        "SELECT COUNT(*) FROM recipes WHERE recipe = ?",
+        [recipe_name],
+    ).fetchone()
+    return bool(row and int(row[0]) > 0)
 from scripts.intake.parser import ParsedRecipe
 from scripts.intake.sheets_drive import (
     ADDED_TAB,
     SKIPPED_TAB,
     GoogleWorkspaceClient,
     SheetRow,
+    _quote_tab,
 )
 
 
@@ -44,9 +52,17 @@ def _create_test_db() -> sqlite3.Connection:
 
 
 class FakeWorkspace:
-    def __init__(self, rows: list[SheetRow], files: dict[str, bytes] | None = None) -> None:
+    def __init__(
+        self,
+        rows: list[SheetRow],
+        files: dict[str, bytes] | None = None,
+        logged_added: set[tuple[str, str]] | None = None,
+        fail_append_tabs: set[str] | None = None,
+    ) -> None:
         self.rows = rows
         self.files = files or {}
+        self.logged_added = logged_added or set()
+        self.fail_append_tabs = fail_append_tabs or set()
         self.appended: dict[str, list[list[str]]] = {}
         self.deleted_rows: list[int] = []
         self.ensured_tabs: list[str] = []
@@ -58,9 +74,11 @@ class FakeWorkspace:
         return list(self.rows)
 
     def read_logged_recipe_keys(self, tab_name: str = ADDED_TAB) -> set[tuple[str, str]]:
-        return set()
+        return set(self.logged_added)
 
     def append_rows(self, tab_name: str, rows) -> None:
+        if tab_name in self.fail_append_tabs:
+            raise RuntimeError(f"Simulated append failure for {tab_name}")
         self.appended.setdefault(tab_name, []).extend(list(r) for r in rows)
 
     def delete_rows_bottom_up(self, tab_name: str, row_numbers_1based) -> None:
@@ -88,7 +106,7 @@ class DbAndCliTests(unittest.TestCase):
                 photo_file_ids=(),
             )
             insert_recipe_atomic(conn, recipe)
-            self.assertTrue(recipe_exists(conn, "Mom's Phở"))
+            self.assertTrue(_recipe_exists(conn, "Mom's Phở"))
             self.assertEqual(fetch_existing_slugs(conn), {"moms-pho"})
 
             # Force a failure inside the 4-table transaction (NULL instruction violates NOT NULL)
@@ -106,7 +124,7 @@ class DbAndCliTests(unittest.TestCase):
             with self.assertRaises(sqlite3.IntegrityError):
                 insert_recipe_atomic(conn, bad_recipe)
 
-            self.assertFalse(recipe_exists(conn, "Broken Recipe"))
+            self.assertFalse(_recipe_exists(conn, "Broken Recipe"))
             tag_rows = conn.execute(
                 "SELECT COUNT(*) FROM tags WHERE recipe = ?", ["Broken Recipe"]
             ).fetchone()[0]
@@ -207,7 +225,7 @@ class DbAndCliTests(unittest.TestCase):
                 self.assertEqual(summary.added, ["Cơm Tấm"])
                 self.assertEqual(len(summary.skipped), 3)
                 self.assertEqual(summary.errors, [])
-                self.assertTrue(recipe_exists(conn, "Cơm Tấm"))
+                self.assertTrue(_recipe_exists(conn, "Cơm Tấm"))
                 self.assertEqual(workspace.deleted_rows, [5, 4, 3, 2])
                 self.assertEqual(len(workspace.appended[ADDED_TAB]), 1)
                 self.assertEqual(len(workspace.appended[SKIPPED_TAB]), 3)
@@ -254,7 +272,7 @@ class DbAndCliTests(unittest.TestCase):
                     dry_run=True,
                 )
                 self.assertEqual(summary.added, ["Bánh Mì"])
-                self.assertFalse(recipe_exists(conn, "Bánh Mì"))
+                self.assertFalse(_recipe_exists(conn, "Bánh Mì"))
                 self.assertEqual(workspace.appended, {})
                 self.assertEqual(workspace.deleted_rows, [])
         finally:
@@ -288,7 +306,7 @@ class DbAndCliTests(unittest.TestCase):
                 photo_file_ids=(),
             )
             insert_recipe_atomic(conn, good)
-            self.assertTrue(recipe_exists(conn, "Mom's Phở"))
+            self.assertTrue(_recipe_exists(conn, "Mom's Phở"))
             self.assertEqual(fetch_existing_slugs(conn), {"moms-pho"})
 
             broken = ParsedRecipe(
@@ -305,7 +323,7 @@ class DbAndCliTests(unittest.TestCase):
             with self.assertRaises(duckdb.ConstraintException):
                 insert_recipe_atomic(conn, broken)
 
-            self.assertFalse(recipe_exists(conn, "Broken DuckDB Recipe"))
+            self.assertFalse(_recipe_exists(conn, "Broken DuckDB Recipe"))
             tag_count = conn.execute(
                 "SELECT COUNT(*) FROM tags WHERE recipe = ?", ["Broken DuckDB Recipe"]
             ).fetchone()[0]
@@ -499,6 +517,333 @@ class DbAndCliTests(unittest.TestCase):
                 b"hello-pixels",
             )
         self.assertEqual(seen_chunksizes, [1024, 1024])
+
+    def test_main_writes_github_output_counters(self) -> None:
+        conn = _create_test_db()
+        fake_workspace = FakeWorkspace(
+            [
+                SheetRow(
+                    row_number=2,
+                    values={
+                        "Timestamp": "t1",
+                        "Email Address": "cook@example.com",
+                        "New or Update": "New",
+                        "Recipe Name": "Bánh Cuốn",
+                        "Recipe Type": "Breakfast",
+                        "Recipe Tags": "Vietnamese",
+                        "Photo(s)": "",
+                        "Ingredients - Meat": "ground pork",
+                        "Ingredients - Veggie": "",
+                        "Ingredients - Fruit": "",
+                        "Ingredients - Other": "rice batter",
+                        "Instructions": "Steam.",
+                    },
+                )
+            ]
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            gh_output = Path(tmp) / "github_output.txt"
+            images_root = Path(tmp) / "images"
+            images_root.mkdir()
+            with (
+                mock.patch.dict(
+                    os.environ,
+                    {
+                        "GITHUB_OUTPUT": str(gh_output),
+                        "RECIPE_SHEET_ID": "sheet-123",
+                        "TRUSTED_SUBMITTER_EMAILS": "cook@example.com",
+                    },
+                ),
+                mock.patch("scripts.intake.cli.GoogleWorkspaceClient", return_value=fake_workspace),
+                mock.patch("scripts.intake.cli.connect_motherduck", return_value=conn),
+            ):
+                exit_code = intake_main(["--images-root", str(images_root)])
+
+            self.assertEqual(exit_code, 0)
+            written = gh_output.read_text(encoding="utf-8").splitlines()
+            self.assertEqual(
+                written,
+                [
+                    "added=1",
+                    "photos_updated=0",
+                    "skipped=0",
+                    "warnings=0",
+                    "errors=0",
+                ],
+            )
+
+        # Direct helper test for non-zero counters when GITHUB_OUTPUT is provided
+        with tempfile.TemporaryDirectory() as tmp:
+            gh_output = Path(tmp) / "out.txt"
+            _write_github_outputs(
+                IntakeSummary(
+                    added=["A", "B"],
+                    photos_updated=["C"],
+                    skipped=[("D", "dup")],
+                    warnings=["w1"],
+                    errors=["e1"],
+                ),
+                output_file=gh_output,
+            )
+            self.assertEqual(
+                gh_output.read_text(encoding="utf-8").splitlines(),
+                [
+                    "added=2",
+                    "photos_updated=1",
+                    "skipped=1",
+                    "warnings=1",
+                    "errors=1",
+                ],
+            )
+
+    def test_logged_added_cleanup_and_all_failed_photo_update(self) -> None:
+        conn = _create_test_db()
+        try:
+            conn.execute(
+                "INSERT INTO recipes (recipe, meal_type, youtube) VALUES (?, ?, ?)",
+                ["Phở Bò", "dinner", ""],
+            )
+            rows = [
+                SheetRow(
+                    row_number=2,
+                    values={
+                        "Timestamp": "t-done",
+                        "Email Address": "cook@example.com",
+                        "New or Update": "New",
+                        "Recipe Name": "Phở Bò",
+                        "Recipe Type": "Dinner",
+                        "Instructions": "Simmer.",
+                    },
+                ),
+                SheetRow(
+                    row_number=3,
+                    values={
+                        "Timestamp": "t-photo-fail",
+                        "Email Address": "cook@example.com",
+                        "New or Update": "Update",
+                        "Recipe Name": "Phở Bò",
+                        "Photo(s)": "https://drive.google.com/open?id=MISSING_IMG_12345",
+                    },
+                ),
+            ]
+            workspace = FakeWorkspace(
+                rows,
+                logged_added={("t-done", "Phở Bò")},
+            )
+            with tempfile.TemporaryDirectory() as tmp:
+                summary = run_intake(
+                    workspace=workspace,
+                    db_conn=conn,
+                    images_root=Path(tmp),
+                    trusted_emails={"cook@example.com"},
+                    dry_run=False,
+                )
+
+            self.assertEqual(summary.added, [])
+            self.assertEqual(summary.photos_updated, [])
+            self.assertEqual(len(summary.skipped), 2)
+            self.assertEqual(len(workspace.appended[SKIPPED_TAB]), 1)
+            self.assertEqual(workspace.deleted_rows, [3, 2])
+        finally:
+            conn.close()
+
+    def test_db_insert_and_added_log_failures_keep_form_rows_and_return_1(self) -> None:
+        conn = _create_test_db()
+        try:
+            # Force DB failure by creating a conflicting row after fetch_existing_slugs
+            row_db_fail = SheetRow(
+                row_number=2,
+                values={
+                    "Timestamp": "t-db",
+                    "Email Address": "cook@example.com",
+                    "New or Update": "New",
+                    "Recipe Name": "Fail Dish",
+                    "Recipe Type": "Dinner",
+                    "Instructions": "Cook.",
+                },
+            )
+            workspace = FakeWorkspace([row_db_fail])
+            with (
+                tempfile.TemporaryDirectory() as tmp,
+                mock.patch(
+                    "scripts.intake.cli.insert_recipe_atomic",
+                    side_effect=RuntimeError("simulated DB failure"),
+                ),
+            ):
+                summary = run_intake(
+                    workspace=workspace,
+                    db_conn=conn,
+                    images_root=Path(tmp),
+                    trusted_emails={"cook@example.com"},
+                    dry_run=False,
+                )
+            self.assertEqual(len(summary.errors), 1)
+            self.assertIn("DB insert failed", summary.errors[0])
+            self.assertEqual(workspace.deleted_rows, [])
+
+            # Per-row Added-tab append failure records error and keeps row in Form Responses
+            row_log_fail = SheetRow(
+                row_number=3,
+                values={
+                    "Timestamp": "t-log",
+                    "Email Address": "cook@example.com",
+                    "New or Update": "New",
+                    "Recipe Name": "Log Fail Dish",
+                    "Recipe Type": "Lunch",
+                    "Instructions": "Stir.",
+                },
+            )
+            workspace_log_fail = FakeWorkspace(
+                [row_log_fail],
+                fail_append_tabs={ADDED_TAB},
+            )
+            with tempfile.TemporaryDirectory() as tmp:
+                summary_log = run_intake(
+                    workspace=workspace_log_fail,
+                    db_conn=conn,
+                    images_root=Path(tmp),
+                    trusted_emails={"cook@example.com"},
+                    dry_run=False,
+                )
+            self.assertEqual(len(summary_log.errors), 1)
+            self.assertIn("Failed to log row 3", summary_log.errors[0])
+            self.assertEqual(workspace_log_fail.deleted_rows, [])
+        finally:
+            conn.close()
+
+    def test_dry_run_emits_invalid_photo_ref_warning_for_new_recipe(self) -> None:
+        conn = _create_test_db()
+        try:
+            workspace = FakeWorkspace(
+                [
+                    SheetRow(
+                        row_number=2,
+                        values={
+                            "Timestamp": "t1",
+                            "Email Address": "cook@example.com",
+                            "New or Update": "New",
+                            "Recipe Name": "Bánh Mì",
+                            "Recipe Type": "Lunch",
+                            "Photo(s)": "not-a-drive-url",
+                            "Instructions": "Assemble.",
+                        },
+                    )
+                ]
+            )
+            with tempfile.TemporaryDirectory() as tmp:
+                summary = run_intake(
+                    workspace=workspace,
+                    db_conn=conn,
+                    images_root=Path(tmp),
+                    trusted_emails={"cook@example.com"},
+                    dry_run=True,
+                )
+            self.assertEqual(summary.added, ["Bánh Mì"])
+            self.assertTrue(
+                any("not-a-drive-url" in w for w in summary.warnings)
+            )
+        finally:
+            conn.close()
+
+    def test_main_abort_writes_partial_outputs_and_redacts_sheet_id(self) -> None:
+        conn = _create_test_db()
+        secret_sheet_id = "super-secret-sheet-id-123"
+        fake_workspace = FakeWorkspace([])
+        with tempfile.TemporaryDirectory() as tmp:
+            gh_output = Path(tmp) / "gh_out.txt"
+            with (
+                mock.patch.dict(
+                    os.environ,
+                    {
+                        "GITHUB_OUTPUT": str(gh_output),
+                        "RECIPE_SHEET_ID": secret_sheet_id,
+                        "TRUSTED_SUBMITTER_EMAILS": "cook@example.com",
+                    },
+                ),
+                mock.patch(
+                    "scripts.intake.cli.GoogleWorkspaceClient",
+                    return_value=fake_workspace,
+                ),
+                mock.patch(
+                    "scripts.intake.cli.connect_motherduck",
+                    return_value=conn,
+                ),
+                mock.patch(
+                    "scripts.intake.cli.run_intake",
+                    side_effect=RuntimeError(f"HTTP error for {secret_sheet_id}"),
+                ),
+                self.assertLogs("scripts.intake.cli", level="ERROR") as captured,
+            ):
+                exit_code = intake_main(["--images-root", tmp])
+
+            self.assertEqual(exit_code, 1)
+            joined_logs = "\n".join(captured.output)
+            self.assertNotIn(secret_sheet_id, joined_logs)
+            self.assertIn("<RECIPE_SHEET_ID>", joined_logs)
+            output_lines = gh_output.read_text(encoding="utf-8").splitlines()
+            self.assertIn("errors=1", output_lines)
+
+    def test_google_workspace_client_sheet_methods_and_quote_tab(self) -> None:
+        self.assertEqual(_quote_tab("Mom's Tab"), "'Mom''s Tab'")
+
+        client = GoogleWorkspaceClient.__new__(GoogleWorkspaceClient)
+        client.spreadsheet_id = "sheet-abc"
+        client._sheet_ids_cache = None
+
+        spreadsheets = mock.Mock()
+        spreadsheets.get.return_value = mock.Mock(
+            execute=lambda: {
+                "sheets": [
+                    {"properties": {"title": "Form Responses 1", "sheetId": 10}},
+                    {"properties": {"title": ADDED_TAB, "sheetId": 20}},
+                ]
+            }
+        )
+        spreadsheets.batchUpdate.return_value = mock.Mock(execute=lambda: {})
+
+        values_api = mock.Mock()
+        values_api.get.side_effect = [
+            # ensure_tab_with_headers check on existing tab (empty header -> update)
+            mock.Mock(execute=lambda: {"values": []}),
+            # read_form_rows
+            mock.Mock(
+                execute=lambda: {
+                    "values": [
+                        ["Timestamp", "Recipe Name"],
+                        ["", ""],
+                        ["t1", "Phở Bò"],
+                    ]
+                }
+            ),
+            # read_logged_recipe_keys
+            mock.Mock(
+                execute=lambda: {
+                    "values": [
+                        ["Timestamp", "Recipe Name"],
+                        ["t1", "Phở Bò"],
+                    ]
+                }
+            ),
+        ]
+        values_api.update.return_value = mock.Mock(execute=lambda: {})
+        spreadsheets.values.return_value = values_api
+        client._sheets = mock.Mock(spreadsheets=lambda: spreadsheets)
+
+        client.ensure_tab_with_headers(ADDED_TAB, ["Timestamp", "Recipe Name"])
+        values_api.update.assert_called_once()
+
+        rows = client.read_form_rows("Form Responses 1")
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0].row_number, 3)
+        self.assertEqual(rows[0].values["Recipe Name"], "Phở Bò")
+
+        keys = client.read_logged_recipe_keys(ADDED_TAB)
+        self.assertEqual(keys, {("t1", "Phở Bò")})
+
+        client.delete_rows_bottom_up("Form Responses 1", [2, 5, 5, 1])
+        delete_reqs = spreadsheets.batchUpdate.call_args.kwargs["body"]["requests"]
+        start_indices = [r["deleteDimension"]["range"]["startIndex"] for r in delete_reqs]
+        self.assertEqual(start_indices, [4, 1])  # row 5 then row 2; header row 1 skipped
 
 
 if __name__ == "__main__":

@@ -130,27 +130,36 @@ export function warnOnUnlinkedPublicImages(recipes: readonly Recipe[]): string[]
   return warnings;
 }
 
+let cachedRecipesPromise: Promise<Recipe[]> | null = null;
+
 /**
  * Single data adapter for recipes.
  * Currently backed by mockRecipes; swap this implementation for MotherDuck later.
+ * Memoizes the in-flight promise so static builds query recipes only once.
  */
-export async function getAllRecipes(): Promise<Recipe[]> {
-  return mockRecipes.map((recipe) => {
-    const slug = slugifyRecipeTitle(recipe.title) || recipe.slug;
-    const mealTag = normalizeTag(recipe.meal_type);
-    const normalizedTags = recipe.tags.map(normalizeTag).filter(Boolean);
-    return {
-      ...recipe,
-      slug,
-      images: getRecipeImages(slug),
-      tags: mealTag ? [mealTag, ...normalizedTags] : normalizedTags,
-    };
-  });
-}
-
-export async function getRecipeBySlug(slug: string): Promise<Recipe | undefined> {
-  const recipes = await getAllRecipes();
-  return recipes.find((recipe) => recipe.slug === slug);
+export function getAllRecipes(): Promise<Recipe[]> {
+  if (!cachedRecipesPromise) {
+    cachedRecipesPromise = Promise.resolve().then(() =>
+      mockRecipes.map((recipe) => {
+        const slug = slugifyRecipeTitle(recipe.title) || recipe.slug;
+        const mealTag = normalizeTag(recipe.meal_type);
+        const normalizedTags = recipe.tags.map(normalizeTag).filter(Boolean);
+        const uniqueTags = Array.from(
+          new Set(mealTag ? [mealTag, ...normalizedTags] : normalizedTags)
+        );
+        return {
+          ...recipe,
+          slug,
+          images: getRecipeImages(slug),
+          tags: uniqueTags,
+        };
+      })
+    ).catch((err) => {
+      cachedRecipesPromise = null;
+      throw err;
+    });
+  }
+  return cachedRecipesPromise;
 }
 
 export interface TagCount {
@@ -212,11 +221,6 @@ export async function getGroupedTags(): Promise<{
   otherTags.sort(compareTagCounts);
 
   return { mealTags, otherTags };
-}
-
-export async function getRecipesByTag(tag: string): Promise<Recipe[]> {
-  const recipes = await getAllRecipes();
-  return recipes.filter((recipe) => recipe.tags.includes(tag));
 }
 
 export function getSearchableText(recipe: Recipe): string {

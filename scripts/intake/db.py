@@ -60,16 +60,6 @@ def fetch_existing_slugs(conn: DBConnection) -> set[str]:
     }
 
 
-def recipe_exists(conn: DBConnection, recipe_name: str) -> bool:
-    """Return True if an exact recipe name already exists (parameterized)."""
-    cursor = conn.execute(
-        "SELECT COUNT(*) FROM recipes WHERE recipe = ?",
-        [recipe_name],
-    )
-    row = cursor.fetchone()
-    return bool(row and int(row[0]) > 0)
-
-
 def insert_recipe_atomic(conn: DBConnection, recipe: ParsedRecipe) -> None:
     """Insert a recipe across all 4 tables inside a single atomic transaction."""
     conn.execute("BEGIN")

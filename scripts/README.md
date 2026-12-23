@@ -76,6 +76,9 @@ In manual terms, the workflow behaves like an inbox processor:
 ```bash
 python -m scripts.intake
 ```
+See [../.github/workflows/intake.yml](../.github/workflows/intake.yml) for the scheduled (`9 7 * * 3`, Wednesday `07:09 UTC`) and manual (`workflow_dispatch` with optional `dry_run` input) automation. Run live manual `workflow_dispatch` triggers from `main` (non-`main` branches fail fast unless `dry_run` is enabled) so GitHub Pages environment rules allow chained deployment; note that GitHub automatically disables scheduled workflows after 60 days of repository inactivity.
+
+When `GITHUB_OUTPUT` is set, `python -m scripts.intake` appends `added`, `photos_updated`, `skipped`, `warnings`, and `errors` counts so the workflow commits any new/updated `public/images/<slug>/` files to `dev`, merges `dev` → `main`, and calls [../.github/workflows/deploy.yml](../.github/workflows/deploy.yml) via `workflow_call` whenever `public/images/` changed, `added > 0`, or `photos_updated > 0`.
 
 **Add photos to an existing recipe via Google Form / Sheet (photo-only `Update`):**
 1. Submit the Google Form with `New or Update` set to `Update`.
@@ -177,4 +180,5 @@ Always prefer passing original source files rather than existing `.webp` files w
 - Persistence & Images: [intake/db.py](intake/db.py), [intake/images.py](intake/images.py), [intake/sheets_drive.py](intake/sheets_drive.py)
 - Astro Slug Parity: [../src/lib/recipes.ts](../src/lib/recipes.ts) (`slugifyRecipeTitle`)
 - Dependencies & Tests: [../requirements.txt](../requirements.txt), [../tests/intake/](../tests/intake/)
-- Architecture Decisions: [../DECISIONS.md](../DECISIONS.md) (`DEC-009`, `DEC-010`, `DEC-011`)
+- Architecture Decisions: [../DECISIONS.md](../DECISIONS.md) (`DEC-009`, `DEC-010`, `DEC-011`, `DEC-012`, `DEC-014`, `DEC-015`, `DEC-016`)
+- GitHub Workflows: [../.github/workflows/intake.yml](../.github/workflows/intake.yml), [../.github/workflows/deploy.yml](../.github/workflows/deploy.yml)

@@ -30,6 +30,11 @@ SCOPES = (
 )
 
 
+def _quote_tab(tab_name: str) -> str:
+    """Wrap a Google Sheets tab title in single quotes for A1 notation."""
+    return "'" + tab_name.replace("'", "''") + "'"
+
+
 @dataclass(frozen=True)
 class SheetRow:
     """One data row from the Form Responses sheet with its 1-based sheet row index."""
@@ -98,14 +103,14 @@ class GoogleWorkspaceClient:
         existing = (
             self._sheets.spreadsheets()
             .values()
-            .get(spreadsheetId=self.spreadsheet_id, range=f"'{title}'!1:1")
+            .get(spreadsheetId=self.spreadsheet_id, range=f"{_quote_tab(title)}!1:1")
             .execute()
             .get("values", [])
         )
         if not existing:
             self._sheets.spreadsheets().values().update(
                 spreadsheetId=self.spreadsheet_id,
-                range=f"'{title}'!A1",
+                range=f"{_quote_tab(title)}!A1",
                 valueInputOption="RAW",
                 body={"values": [list(headers)]},
             ).execute()
@@ -115,7 +120,7 @@ class GoogleWorkspaceClient:
         raw_values = (
             self._sheets.spreadsheets()
             .values()
-            .get(spreadsheetId=self.spreadsheet_id, range=f"'{tab_name}'!A:Z")
+            .get(spreadsheetId=self.spreadsheet_id, range=_quote_tab(tab_name))
             .execute()
             .get("values", [])
         )
@@ -142,7 +147,7 @@ class GoogleWorkspaceClient:
         raw_values = (
             self._sheets.spreadsheets()
             .values()
-            .get(spreadsheetId=self.spreadsheet_id, range=f"'{tab_name}'!A:Z")
+            .get(spreadsheetId=self.spreadsheet_id, range=_quote_tab(tab_name))
             .execute()
             .get("values", [])
         )
@@ -174,7 +179,7 @@ class GoogleWorkspaceClient:
             return
         self._sheets.spreadsheets().values().append(
             spreadsheetId=self.spreadsheet_id,
-            range=f"'{tab_name}'!A1",
+            range=f"{_quote_tab(tab_name)}!A1",
             valueInputOption="RAW",
             insertDataOption="INSERT_ROWS",
             body={"values": [list(r) for r in rows]},

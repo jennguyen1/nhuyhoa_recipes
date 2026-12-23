@@ -1,0 +1,21 @@
+{
+  "slugify": [
+    { "input": "Mom's Pho", "expected": "moms-pho" },
+    { "input": "Mom’s Pho", "expected": "moms-pho" },
+    { "input": "Mac & Cheese", "expected": "mac-and-cheese" },
+    { "input": "Mac&Cheese", "expected": "mac-and-cheese" },
+    { "input": "Thịt Kho Tàu (Caramelized Pork Belly & Eggs)", "expected": "thit-kho-tau" },
+    { "input": "Phở Bò Đậm Đà", "expected": "pho-bo-dam-da" },
+    { "input": "Đậu Hũ Kho", "expected": "dau-hu-kho" },
+    { "input": "Chicken (Spicy) Soup", "expected": "chicken-spicy-soup" },
+    { "input": "Gỏi Cuốn (Fresh Herb & Shrimp Spring Rolls)  ", "expected": "goi-cuon" },
+    { "input": "   ", "expected": "" },
+    { "input": "!!! ---", "expected": "" }
+  ],
+  "normalize_tag": [
+    { "input": "Weeknight Dinner", "expected": "weeknight-dinner" },
+    { "input": "  Stir-Fry  ", "expected": "stir-fry" },
+    { "input": "Vietnamese", "expected": "vietnamese" },
+    { "input": "   ", "expected": "" }
+  ]
+}
