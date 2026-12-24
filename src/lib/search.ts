@@ -18,11 +18,14 @@ export interface ParsedSearchQuery {
 
 /**
  * Parses a search query into exact quoted phrases and individual words.
+ * Normalizes curly double quotes (e.g., iOS smart punctuation) to ASCII `"`.
  */
 export function parseSearchQuery(rawQuery: string): ParsedSearchQuery {
   const phrases: string[] = [];
   const words: string[] = [];
-  const normalized = normalizeSearchText(rawQuery).trim();
+  const normalized = normalizeSearchText(rawQuery)
+    .replace(/[\u201c\u201d]/g, '"')
+    .trim();
   if (!normalized) return { phrases, words };
 
   const remainder = normalized.replace(/"([^"]+)(?:"|$)/g, (_, inner: string) => {
