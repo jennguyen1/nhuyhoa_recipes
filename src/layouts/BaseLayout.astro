@@ -196,9 +196,9 @@ const serializedValidSlugs = JSON.stringify(validRecipeSlugs).replace(/</g, '\\u
           const slug = btn.dataset.slug;
           if (!slug) return;
           const active = grocerySlugs.has(slug);
-          const defaultLabel = btn.dataset.label ?? '+ Grocery List';
+          const defaultLabel = btn.dataset.label ?? '+ Groceries';
           btn.setAttribute('aria-pressed', String(active));
-          btn.textContent = active ? '✓ In Grocery List' : defaultLabel;
+          btn.textContent = active ? '✓ Groceries' : defaultLabel;
         });
 
         if (groceryBadge) {

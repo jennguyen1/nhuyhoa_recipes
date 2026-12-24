@@ -18,7 +18,7 @@ export const INGREDIENT_CATEGORIES: ReadonlyArray<{
   { key: 'other', label: 'Other' },
 ];
 
-function normalizeTag(value: string): string {
+export function normalizeTag(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, '-');
 }
 

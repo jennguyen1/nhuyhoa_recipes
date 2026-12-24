@@ -61,19 +61,47 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
           type="button"
           class="btn btn-soft js-grocery-btn"
           data-slug={recipe.slug}
-          data-label="+ To Grocery List"
+          data-label="+ Groceries"
           aria-pressed="false"
         >
-          + To Grocery List
+          + Groceries
         </button>
 
         <button
-          id="cook-mode-btn"
+          id="share-recipe-btn"
           type="button"
-          class="btn"
-          aria-pressed="false"
+          class="btn btn-icon"
+          data-title={recipe.title}
+          aria-label="Share recipe"
+          title="Share recipe"
         >
-          Cook Mode
+          <svg
+            class="js-share-icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+            <polyline points="16 6 12 2 8 6" />
+            <line x1="12" y1="2" x2="12" y2="15" />
+          </svg>
+          <svg
+            class="js-share-check"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+            hidden
+          >
+            <polyline points="20 6 9 17 4 12" />
+          </svg>
         </button>
 
         {
@@ -89,6 +117,16 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
           )
         }
 
+        <button
+          id="cook-mode-btn"
+          type="button"
+          class="btn"
+          aria-pressed="false"
+        >
+          Cook Mode
+        </button>
+
+        <span id="share-status" class="wake-lock-status" aria-live="polite"></span>
         <span id="wake-lock-status" class="wake-lock-status" aria-live="polite"></span>
       </div>
     </header>
@@ -98,6 +136,19 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
         <section class="gallery-section" aria-label="Recipe photos">
           <div class="gallery-main">
             <img id="gallery-active-img" src={images[0]} alt={recipe.title} />
+            <button
+              id="photo-bite-btn"
+              type="button"
+              class="photo-bite-btn"
+              aria-expanded="false"
+              aria-label="Show photo caption"
+            >
+              <span class="photo-bite-symbol" aria-hidden="true">?</span>
+              <span class="photo-bite-expanded" hidden>
+                <span class="photo-bite-text">ooh… can I have a bite?</span>
+                <span class="photo-bite-close" aria-hidden="true">&times;</span>
+              </span>
+            </button>
           </div>
 
           {images.length > 1 && (
@@ -162,6 +213,13 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
   <script>
     const cookBtn = document.getElementById('cook-mode-btn');
     const wakeStatus = document.getElementById('wake-lock-status');
+    const shareBtn = document.getElementById('share-recipe-btn');
+    const shareStatus = document.getElementById('share-status');
+    const shareIcon = shareBtn?.querySelector<SVGElement>('.js-share-icon');
+    const shareCheck = shareBtn?.querySelector<SVGElement>('.js-share-check');
+    const photoBiteBtn = document.getElementById('photo-bite-btn');
+    const photoBiteSymbol = photoBiteBtn?.querySelector<HTMLElement>('.photo-bite-symbol');
+    const photoBiteExpanded = photoBiteBtn?.querySelector<HTMLElement>('.photo-bite-expanded');
     const activeImg = document.getElementById('gallery-active-img') as HTMLImageElement | null;
     const thumbButtons = Array.from(
       document.querySelectorAll<HTMLButtonElement>('.js-gallery-thumb')
@@ -208,6 +266,62 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
       if (wakeStatus) wakeStatus.textContent = '';
     }
 
+    let shareResetTimer: number | undefined;
+
+    function showShareFeedback(message: string, showCheck: boolean) {
+      if (shareStatus) shareStatus.textContent = message;
+      if (shareIcon) shareIcon.toggleAttribute('hidden', showCheck);
+      if (shareCheck) shareCheck.toggleAttribute('hidden', !showCheck);
+      if (shareResetTimer !== undefined) window.clearTimeout(shareResetTimer);
+      shareResetTimer = window.setTimeout(() => {
+        if (shareStatus) shareStatus.textContent = '';
+        if (shareIcon) shareIcon.removeAttribute('hidden');
+        if (shareCheck) shareCheck.setAttribute('hidden', '');
+      }, 2000);
+    }
+
+    async function copyRecipeUrl(url: string): Promise<boolean> {
+      if (navigator.clipboard?.writeText) {
+        try {
+          await navigator.clipboard.writeText(url);
+          return true;
+        } catch {
+          // Fall through to legacy copy
+        }
+      }
+      const textarea = document.createElement('textarea');
+      textarea.value = url;
+      textarea.setAttribute('readonly', '');
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        return document.execCommand('copy');
+      } catch {
+        return false;
+      } finally {
+        textarea.remove();
+      }
+    }
+
+    shareBtn?.addEventListener('click', async () => {
+      const url = window.location.href;
+      const title = shareBtn.dataset.title || document.title;
+
+      if (navigator.share) {
+        try {
+          await navigator.share({ title, url });
+          return;
+        } catch (err) {
+          if (err instanceof DOMException && err.name === 'AbortError') return;
+        }
+      }
+
+      const copied = await copyRecipeUrl(url);
+      showShareFeedback(copied ? 'Link copied!' : 'Could not copy link.', copied);
+    });
+
     cookBtn?.addEventListener('click', async () => {
       cookModeEnabled = !cookModeEnabled;
       document.body.classList.toggle('cook-mode', cookModeEnabled);
@@ -225,6 +339,17 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
       if (cookModeEnabled && document.visibilityState === 'visible') {
         void requestWakeLock();
       }
+    });
+
+    photoBiteBtn?.addEventListener('click', () => {
+      const open = photoBiteBtn.getAttribute('aria-expanded') !== 'true';
+      photoBiteBtn.setAttribute('aria-expanded', String(open));
+      photoBiteBtn.setAttribute(
+        'aria-label',
+        open ? 'Hide photo caption' : 'Show photo caption'
+      );
+      if (photoBiteSymbol) photoBiteSymbol.toggleAttribute('hidden', open);
+      if (photoBiteExpanded) photoBiteExpanded.toggleAttribute('hidden', !open);
     });
 
     for (const thumb of thumbButtons) {
