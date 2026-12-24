@@ -136,6 +136,19 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
         <section class="gallery-section" aria-label="Recipe photos">
           <div class="gallery-main">
             <img id="gallery-active-img" src={images[0]} alt={recipe.title} />
+            <button
+              id="photo-bite-btn"
+              type="button"
+              class="photo-bite-btn"
+              aria-expanded="false"
+              aria-label="Show photo caption"
+            >
+              <span class="photo-bite-symbol" aria-hidden="true">?</span>
+              <span class="photo-bite-expanded" hidden>
+                <span class="photo-bite-text">ooh… can I have a bite?</span>
+                <span class="photo-bite-close" aria-hidden="true">&times;</span>
+              </span>
+            </button>
           </div>
 
           {images.length > 1 && (
@@ -204,6 +217,9 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
     const shareStatus = document.getElementById('share-status');
     const shareIcon = shareBtn?.querySelector<SVGElement>('.js-share-icon');
     const shareCheck = shareBtn?.querySelector<SVGElement>('.js-share-check');
+    const photoBiteBtn = document.getElementById('photo-bite-btn');
+    const photoBiteSymbol = photoBiteBtn?.querySelector<HTMLElement>('.photo-bite-symbol');
+    const photoBiteExpanded = photoBiteBtn?.querySelector<HTMLElement>('.photo-bite-expanded');
     const activeImg = document.getElementById('gallery-active-img') as HTMLImageElement | null;
     const thumbButtons = Array.from(
       document.querySelectorAll<HTMLButtonElement>('.js-gallery-thumb')
@@ -323,6 +339,17 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
       if (cookModeEnabled && document.visibilityState === 'visible') {
         void requestWakeLock();
       }
+    });
+
+    photoBiteBtn?.addEventListener('click', () => {
+      const open = photoBiteBtn.getAttribute('aria-expanded') !== 'true';
+      photoBiteBtn.setAttribute('aria-expanded', String(open));
+      photoBiteBtn.setAttribute(
+        'aria-label',
+        open ? 'Hide photo caption' : 'Show photo caption'
+      );
+      if (photoBiteSymbol) photoBiteSymbol.toggleAttribute('hidden', open);
+      if (photoBiteExpanded) photoBiteExpanded.toggleAttribute('hidden', !open);
     });
 
     for (const thumb of thumbButtons) {
