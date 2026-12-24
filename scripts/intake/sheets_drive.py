@@ -14,15 +14,22 @@ DEFAULT_FORM_TAB = "Form Responses 1"
 ADDED_TAB = "Added to DB"
 SKIPPED_TAB = "Skipped / Errors"
 
-ADDED_HEADERS = ["Timestamp", "Recipe Name", "Slug", "Added At", "Warnings"]
-SKIPPED_HEADERS = [
+FORM_HEADERS = [
     "Timestamp",
     "Email Address",
     "New or Update",
     "Recipe Name",
-    "Reason",
-    "Logged At",
+    "Recipe Type",
+    "Recipe Tags",
+    "Photo(s)",
+    "Ingredients - Meat",
+    "Ingredients - Veggie",
+    "Ingredients - Fruit",
+    "Ingredients - Other",
+    "Instructions",
 ]
+ADDED_HEADERS = ["Added At", "Slug", "Warnings", *FORM_HEADERS]
+SKIPPED_HEADERS = ["Logged At", "Reason", *FORM_HEADERS]
 
 SCOPES = (
     "https://www.googleapis.com/auth/spreadsheets",

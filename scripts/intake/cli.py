@@ -8,7 +8,7 @@ import os
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Protocol, Sequence
+from typing import Mapping, Protocol, Sequence
 from urllib.parse import quote
 
 from .db import (
@@ -22,6 +22,7 @@ from .sheets_drive import (
     ADDED_HEADERS,
     ADDED_TAB,
     DEFAULT_FORM_TAB,
+    FORM_HEADERS,
     SKIPPED_HEADERS,
     SKIPPED_TAB,
     GoogleWorkspaceClient,
@@ -67,6 +68,7 @@ def _write_github_outputs(
         return
     lines = [
         f"added={len(summary.added)}",
+        f"photos_added={len(summary.photos_added)}",
         f"photos_updated={len(summary.photos_updated)}",
         f"skipped={len(summary.skipped)}",
         f"warnings={len(summary.warnings)}",
@@ -94,6 +96,7 @@ class IntakeSummary:
     """Counters and warnings produced by one intake run."""
 
     added: list[str] = field(default_factory=list)
+    photos_added: list[str] = field(default_factory=list)
     photos_updated: list[str] = field(default_factory=list)
     skipped: list[tuple[str, str]] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
@@ -125,14 +128,17 @@ def _log_added_row(
     rows_to_delete.append(row_number)
 
 
+def _form_row_values(vals: Mapping[str, str]) -> list[str]:
+    """Extract original Form Responses columns in canonical header order."""
+    return [vals.get(col, "") for col in FORM_HEADERS]
+
+
 def _process_photo_update_row(
     *,
     photo_update: ParsedPhotoUpdate,
     row_number: int,
-    ts: str,
-    email: str,
-    mode: str,
     recipe_name: str,
+    form_values: list[str],
     now_iso: str,
     dry_run: bool,
     workspace: IntakeWorkspaceClient,
@@ -175,7 +181,7 @@ def _process_photo_update_row(
             or "No valid photos saved in photo-only Update."
         )
         summary.skipped.append((recipe_name, reason))
-        skipped_log_rows.append([ts, email, mode, recipe_name, reason, now_iso])
+        skipped_log_rows.append([now_iso, reason, *form_values])
         rows_to_delete.append(row_number)
         return
 
@@ -185,11 +191,10 @@ def _process_photo_update_row(
         row_number=row_number,
         recipe_name=photo_update.recipe,
         log_row=[
-            photo_update.timestamp,
-            photo_update.recipe,
-            photo_update.slug,
             now_iso,
+            photo_update.slug,
             " | ".join(["Photo-only Update", *row_warnings]),
+            *form_values,
         ],
         summary=summary,
         rows_to_delete=rows_to_delete,
@@ -225,9 +230,8 @@ def run_intake(
     for row in form_rows:
         vals = row.values
         ts = vals.get("Timestamp", "").strip()
-        email = vals.get("Email Address", "").strip()
-        mode = vals.get("New or Update", "").strip()
         recipe_name = vals.get("Recipe Name", "").strip()
+        form_values = _form_row_values(vals)
 
         if (ts, recipe_name) in logged_added and recipe_name:
             reason = "Already recorded in 'Added to DB' (cleaning up leftover Form row)."
@@ -241,10 +245,8 @@ def run_intake(
             _process_photo_update_row(
                 photo_update=parsed_result.photo_update,
                 row_number=row.row_number,
-                ts=ts,
-                email=email,
-                mode=mode,
                 recipe_name=recipe_name,
+                form_values=form_values,
                 now_iso=now_iso,
                 dry_run=dry_run,
                 workspace=workspace,
@@ -264,7 +266,7 @@ def run_intake(
             )
             summary.skipped.append((recipe_name or "<unnamed>", parsed_result.reason))
             skipped_log_rows.append(
-                [ts, email, mode, recipe_name, parsed_result.reason, now_iso]
+                [now_iso, parsed_result.reason, *form_values]
             )
             rows_to_delete.append(row.row_number)
             continue
@@ -280,6 +282,8 @@ def run_intake(
                 _emit_warning(warn)
                 summary.warnings.append(warn)
             summary.added.append(recipe.recipe)
+            if recipe.photo_file_ids:
+                summary.photos_added.append(recipe.recipe)
             existing_slugs.add(recipe.slug)
             continue
 
@@ -296,13 +300,15 @@ def run_intake(
             continue
 
         if recipe.photo_file_ids:
-            _, photo_warnings = ingest_recipe_photos(
+            saved_paths, photo_warnings = ingest_recipe_photos(
                 recipe.slug,
                 recipe.photo_file_ids,
                 workspace.download_drive_file,
                 images_root,
             )
             row_warnings.extend(photo_warnings)
+            if saved_paths:
+                summary.photos_added.append(recipe.recipe)
 
         for warn in row_warnings:
             _emit_warning(warn)
@@ -315,11 +321,10 @@ def run_intake(
             row_number=row.row_number,
             recipe_name=recipe.recipe,
             log_row=[
-                recipe.timestamp,
-                recipe.recipe,
-                recipe.slug,
                 now_iso,
+                recipe.slug,
                 " | ".join(row_warnings),
+                *form_values,
             ],
             summary=summary,
             rows_to_delete=rows_to_delete,
@@ -433,8 +438,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         _write_github_outputs(summary)
 
     logger.info(
-        "Intake complete: added=%d photos_updated=%d skipped=%d warnings=%d errors=%d",
+        "Intake complete: added=%d photos_added=%d photos_updated=%d skipped=%d warnings=%d errors=%d",
         len(summary.added),
+        len(summary.photos_added),
         len(summary.photos_updated),
         len(summary.skipped),
         len(summary.warnings),

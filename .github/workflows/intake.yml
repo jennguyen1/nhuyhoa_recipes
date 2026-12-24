@@ -26,6 +26,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       added: ${{ steps.intake.outputs.added }}
+      photos_added: ${{ steps.intake.outputs.photos_added }}
       photos_updated: ${{ steps.intake.outputs.photos_updated }}
       images_changed: ${{ steps.git_sync.outputs.images_changed }}
     steps:
