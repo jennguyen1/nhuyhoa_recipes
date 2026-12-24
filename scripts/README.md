@@ -76,9 +76,9 @@ In manual terms, the workflow behaves like an inbox processor:
 ```bash
 python -m scripts.intake
 ```
-See [../.github/workflows/intake.yml](../.github/workflows/intake.yml) for the scheduled (`9 7 * * 3`, Wednesday `07:09 UTC`) and manual (`workflow_dispatch` with optional `dry_run` input) automation. Run live manual `workflow_dispatch` triggers from `main` (non-`main` branches fail fast unless `dry_run` is enabled) so GitHub Pages environment rules allow chained deployment; note that GitHub automatically disables scheduled workflows after 60 days of repository inactivity.
+See [../.github/workflows/intake.yml](../.github/workflows/intake.yml) for the scheduled (`9 7 1,15 * *`, 1st and 15th of every month at `07:09 UTC`) and manual (`workflow_dispatch` with optional `dry_run` input) automation. Run live manual `workflow_dispatch` triggers from `main` (non-`main` branches fail fast unless `dry_run` is enabled); note that GitHub automatically disables scheduled workflows after 60 days of repository inactivity.
 
-When `GITHUB_OUTPUT` is set, `python -m scripts.intake` appends `added`, `photos_updated`, `skipped`, `warnings`, and `errors` counts so the workflow commits any new/updated `public/images/<slug>/` files to `dev`, merges `dev` → `main`, and calls [../.github/workflows/deploy.yml](../.github/workflows/deploy.yml) via `workflow_call` whenever `public/images/` changed, `added > 0`, or `photos_updated > 0`.
+When `GITHUB_OUTPUT` is set, `python -m scripts.intake` appends `added`, `photos_updated`, `skipped`, `warnings`, and `errors` counts. Any new/updated `public/images/<slug>/` files are committed to `dev` and merged into `main`. Site rebuilds and deploys are handled independently by [../.github/workflows/deploy.yml](../.github/workflows/deploy.yml) on its own monthly schedule (`9 7 17 * *`, 17th of every month at `07:09 UTC`), on pushes to `dev`/`main`, or via manual `workflow_dispatch`.
 
 **Add photos to an existing recipe via Google Form / Sheet (photo-only `Update`):**
 1. Submit the Google Form with `New or Update` set to `Update`.
@@ -175,10 +175,10 @@ Always prefer passing original source files rather than existing `.webp` files w
 
 ## 7. References
 
-- Entrypoint & CLI: [intake/__main__.py](intake/__main__.py), [intake/cli.py](intake/cli.py), [intake/add_photo.py](intake/add_photo.py)
+- Entrypoint & CLI: [intake/__main__.py](intake/__main__.py), [intake/cli.py](intake/cli.py), [intake/add_photo.py](intake/add_photo.py), [export_recipes.py](export_recipes.py) (build-time MotherDuck → `src/data/recipes.json` exporter used by `deploy.yml`)
 - Parsing & Slugification: [intake/parser.py](intake/parser.py), [intake/slugify.py](intake/slugify.py)
 - Persistence & Images: [intake/db.py](intake/db.py), [intake/images.py](intake/images.py), [intake/sheets_drive.py](intake/sheets_drive.py)
 - Astro Slug Parity: [../src/lib/recipes.ts](../src/lib/recipes.ts) (`slugifyRecipeTitle`)
-- Dependencies & Tests: [../requirements.txt](../requirements.txt), [../tests/intake/](../tests/intake/)
-- Architecture Decisions: [../DECISIONS.md](../DECISIONS.md) (`DEC-009`, `DEC-010`, `DEC-011`, `DEC-012`, `DEC-014`, `DEC-015`, `DEC-016`)
+- Dependencies & Tests: [../requirements.txt](../requirements.txt), [../tests/intake/](../tests/intake/), [../tests/test_export_recipes.py](../tests/test_export_recipes.py)
+- Architecture Decisions: [../DECISIONS.md](../DECISIONS.md) (`DEC-009`, `DEC-010`, `DEC-011`, `DEC-012`, `DEC-014`, `DEC-015`, `DEC-016`, `DEC-019`, `DEC-020`)
 - GitHub Workflows: [../.github/workflows/intake.yml](../.github/workflows/intake.yml), [../.github/workflows/deploy.yml](../.github/workflows/deploy.yml)

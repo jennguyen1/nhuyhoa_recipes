@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { mockRecipes } from '../data/mockRecipes';
 import type { IngredientCategory, Recipe } from '../types/recipe';
 import { normalizeSearchText } from './search';
 
 const IMAGES_ROOT = path.resolve(process.cwd(), 'public', 'images');
+const RECIPES_JSON_PATH = path.resolve(process.cwd(), 'src', 'data', 'recipes.json');
 const SAFE_SLUG_RE = /^[a-z0-9-]+$/;
 const WEBP_INDEX_RE = /^([1-9]\d*)\.webp$/;
 
@@ -132,15 +132,33 @@ export function warnOnUnlinkedPublicImages(recipes: readonly Recipe[]): string[]
 
 let cachedRecipesPromise: Promise<Recipe[]> | null = null;
 
+function loadExportedRecipes(): Recipe[] {
+  if (!fs.existsSync(RECIPES_JSON_PATH)) {
+    throw new Error(
+      `Missing exported recipe data at ${RECIPES_JSON_PATH}. Run "python -m scripts.export_recipes" with MOTHERDUCK_TOKEN set before building.`
+    );
+  }
+
+  const raw = fs.readFileSync(RECIPES_JSON_PATH, 'utf-8');
+  const parsed: unknown = JSON.parse(raw);
+  if (!Array.isArray(parsed)) {
+    throw new Error(
+      `Invalid exported recipe data in ${RECIPES_JSON_PATH}: expected a JSON array.`
+    );
+  }
+  return parsed as Recipe[];
+}
+
 /**
  * Single data adapter for recipes.
- * Currently backed by mockRecipes; swap this implementation for MotherDuck later.
- * Memoizes the in-flight promise so static builds query recipes only once.
+ * Loads recipes exported from MotherDuck via `scripts/export_recipes.py`
+ * and enriches each entry with images from `public/images/<slug>/`.
+ * Memoizes the in-flight promise so static builds read recipes only once.
  */
 export function getAllRecipes(): Promise<Recipe[]> {
   if (!cachedRecipesPromise) {
     cachedRecipesPromise = Promise.resolve().then(() =>
-      mockRecipes.map((recipe) => {
+      loadExportedRecipes().map((recipe) => {
         const slug = slugifyRecipeTitle(recipe.title) || recipe.slug;
         const mealTag = normalizeTag(recipe.meal_type);
         const normalizedTags = recipe.tags.map(normalizeTag).filter(Boolean);
