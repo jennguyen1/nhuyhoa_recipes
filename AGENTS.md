@@ -21,7 +21,7 @@ Instructions for AI coding agents
   - Read `HANDOFF.md` (and any referenced `DECISIONS.md` entries) for context.
 - **End:**
   - Remove temporary files and check `git status` (confirm work is committed or intentionally uncommitted).
-  - Use `session-handoff` to update `HANDOFF.md` and `decision-log` to append any new decisions to `DECISIONS.md` (drafting in chat for approval unless explicitly asked to save).
+  - Use `session-handoff` to update `HANDOFF.md` directly and `decision-log` to append any new decisions to `DECISIONS.md` (drafting `DECISIONS.md` entries in chat for approval unless explicitly asked to save).
 
 ## Git & Commits
 
