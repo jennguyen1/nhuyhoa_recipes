@@ -1,17 +1,14 @@
 name: Deploy Astro to GitHub Pages
 
 on:
+  schedule:
+    # Runs on the 17th of every month at 07:09 UTC (after intake runs on the 1st and 15th).
+    # Note: GitHub automatically disables scheduled workflows after 60 days of repository inactivity.
+    - cron: "9 7 17 * *"
   push:
     # Build & typecheck on dev and main; deploy to GitHub Pages only on main.
     branches: [ main, dev ]
   workflow_dispatch:
-  workflow_call:
-    inputs:
-      ref:
-        description: "Git ref to build and deploy"
-        required: false
-        type: string
-        default: "refs/heads/main"
 
 permissions: {}
 
@@ -28,8 +25,21 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v6
         with:
-          ref: ${{ inputs.ref || github.ref }}
+          ref: ${{ github.ref }}
           fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Install DuckDB client
+        run: python -m pip install "duckdb>=1.1.0"
+
+      - name: Export recipes from MotherDuck
+        env:
+          MOTHERDUCK_TOKEN: ${{ secrets.MOTHERDUCK_TOKEN }}
+        run: python -m scripts.export_recipes
 
       - name: Setup Node.js
         uses: actions/setup-node@v6
@@ -52,13 +62,13 @@ jobs:
         run: npx tsc --noEmit
 
       - name: Upload GitHub Pages artifact
-        if: (inputs.ref || github.ref) == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v3
         with:
           path: ./dist
 
   deploy:
-    if: (inputs.ref || github.ref) == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main'
     permissions:
       pages: write
       id-token: write

@@ -6,6 +6,9 @@ node_modules/
 dist/
 .astro/
 
+# Generated recipe export from MotherDuck
+src/data/recipes.json
+
 # Logs
 *.log
 npm-debug.log*

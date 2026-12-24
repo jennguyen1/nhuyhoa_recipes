@@ -1,10 +1,10 @@
-name: Weekly Recipe Intake
+name: Recipe Intake
 
 on:
   schedule:
-    # Runs every Wednesday at 07:09 UTC.
+    # Runs on the 1st and 15th of every month at 07:09 UTC.
     # Note: GitHub automatically disables scheduled workflows after 60 days of repository inactivity.
-    - cron: "9 7 * * 3"
+    - cron: "9 7 1,15 * *"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -28,7 +28,6 @@ jobs:
       added: ${{ steps.intake.outputs.added }}
       photos_updated: ${{ steps.intake.outputs.photos_updated }}
       images_changed: ${{ steps.git_sync.outputs.images_changed }}
-      should_deploy: ${{ steps.trigger.outputs.should_deploy }}
     steps:
       - name: Require main branch for live runs
         if: github.ref != 'refs/heads/main' && inputs.dry_run != true
@@ -91,31 +90,6 @@ jobs:
             echo "images_changed=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Compute deploy trigger
-        id: trigger
-        if: always() && inputs.dry_run != true
-        env:
-          ADDED: ${{ steps.intake.outputs.added || '0' }}
-          PHOTOS_UPDATED: ${{ steps.intake.outputs.photos_updated || '0' }}
-          IMAGES_CHANGED: ${{ steps.git_sync.outputs.images_changed || 'false' }}
-        run: |
-          if [ "$IMAGES_CHANGED" = "true" ] || [ "${ADDED:-0}" -gt 0 ] || [ "${PHOTOS_UPDATED:-0}" -gt 0 ]; then
-            echo "should_deploy=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "should_deploy=false" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Fail job if intake step failed
         if: steps.intake.outcome == 'failure'
         run: exit 1
-
-  deploy:
-    needs: intake
-    if: (needs.intake.result == 'success' || needs.intake.result == 'failure') && needs.intake.outputs.should_deploy == 'true'
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    uses: ./.github/workflows/deploy.yml
-    with:
-      ref: refs/heads/main
