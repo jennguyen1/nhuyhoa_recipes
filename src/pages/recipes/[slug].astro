@@ -74,6 +74,7 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
           data-title={recipe.title}
           aria-label="Share recipe"
           title="Share recipe"
+          hidden
         >
           <svg
             class="js-share-icon"
@@ -332,22 +333,23 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
       }
     }
 
-    shareBtn?.addEventListener('click', async () => {
-      const url = window.location.href;
-      const title = shareBtn.dataset.title || document.title;
+    if (shareBtn && typeof navigator.share === 'function') {
+      shareBtn.removeAttribute('hidden');
+      shareBtn.addEventListener('click', async () => {
+        const url = window.location.href;
+        const title = shareBtn.dataset.title || document.title;
 
-      if (navigator.share) {
         try {
           await navigator.share({ title, url });
           return;
         } catch (err) {
           if (err instanceof DOMException && err.name === 'AbortError') return;
         }
-      }
 
-      const copied = await copyRecipeUrl(url);
-      showShareFeedback(copied ? 'success' : 'error');
-    });
+        const copied = await copyRecipeUrl(url);
+        showShareFeedback(copied ? 'success' : 'error');
+      });
+    }
 
     cookBtn?.addEventListener('click', async () => {
       cookModeEnabled = !cookModeEnabled;
