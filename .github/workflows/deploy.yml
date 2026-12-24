@@ -2,9 +2,9 @@ name: Deploy Astro to GitHub Pages
 
 on:
   schedule:
-    # Runs on the 17th of every month at 07:09 UTC (after intake runs on the 1st and 15th).
+    # Runs on the 3rd and 17th of every month at 07:09 UTC (after intake runs on the 1st and 15th).
     # Note: GitHub automatically disables scheduled workflows after 60 days of repository inactivity.
-    - cron: "9 7 17 * *"
+    - cron: "9 7 3,17 * *"
   push:
     # Build & typecheck on dev and main; deploy to GitHub Pages only on main.
     branches: [ main, dev ]
@@ -60,6 +60,11 @@ jobs:
 
       - name: Type-check TypeScript
         run: npx tsc --noEmit
+
+      - name: Check Python/TypeScript parity fixture
+        run: |
+          npx esbuild src/lib/recipes.ts --bundle --platform=node --format=esm --outfile=/tmp/parity-recipes.mjs
+          node tests/check_parity.mjs /tmp/parity-recipes.mjs
 
       - name: Upload GitHub Pages artifact
         if: github.ref == 'refs/heads/main'
