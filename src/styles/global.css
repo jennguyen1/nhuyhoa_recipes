@@ -132,10 +132,6 @@ main {
   padding-block: 0.5rem;
 }
 
-.recipe-toolbar .js-grocery-btn {
-  min-width: 11.5rem;
-}
-
 .brand {
   display: inline-flex;
   align-items: center;
@@ -356,6 +352,22 @@ main {
 .btn-sm {
   padding: 0.35rem 0.75rem;
   font-size: 0.84rem;
+}
+
+.btn-icon {
+  width: 2.35rem;
+  height: 2.35rem;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.btn-icon svg {
+  width: 1.05rem;
+  height: 1.05rem;
+}
+
+.btn-icon svg[hidden] {
+  display: none;
 }
 
 .btn[aria-pressed='true'] {
@@ -697,6 +709,12 @@ main {
   border-top: 1px solid var(--border);
 }
 
+@media (max-width: 720px) {
+  .recipe-header {
+    padding: 1.25rem;
+  }
+}
+
 .gallery-section {
   margin-bottom: 1.75rem;
 }
@@ -852,6 +870,10 @@ body.cook-mode .gallery-section {
 .wake-lock-status {
   font-size: 0.85rem;
   color: var(--text-muted);
+}
+
+.wake-lock-status:empty {
+  display: none;
 }
 
 /* Favorites & Grocery List Page */
