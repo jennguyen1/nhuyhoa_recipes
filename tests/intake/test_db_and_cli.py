@@ -223,12 +223,28 @@ class DbAndCliTests(unittest.TestCase):
                 )
 
                 self.assertEqual(summary.added, ["Cơm Tấm"])
+                self.assertEqual(summary.photos_added, [])
                 self.assertEqual(len(summary.skipped), 3)
                 self.assertEqual(summary.errors, [])
                 self.assertTrue(_recipe_exists(conn, "Cơm Tấm"))
                 self.assertEqual(workspace.deleted_rows, [5, 4, 3, 2])
                 self.assertEqual(len(workspace.appended[ADDED_TAB]), 1)
                 self.assertEqual(len(workspace.appended[SKIPPED_TAB]), 3)
+                added_row = workspace.appended[ADDED_TAB][0]
+                self.assertEqual(len(added_row), 15)
+                self.assertEqual(added_row[1], "com-tam")
+                self.assertEqual(added_row[3], "t4")
+                self.assertEqual(added_row[6], "Cơm Tấm")
+                self.assertEqual(added_row[9], "https://drive.google.com/open?id=MISSING_FILE_ID_123")
+                self.assertEqual(added_row[10], "pork chop")
+                self.assertEqual(added_row[13], "broken rice")
+                self.assertEqual(added_row[14], "1. Grill pork.")
+                skipped_row = workspace.appended[SKIPPED_TAB][0]
+                self.assertEqual(len(skipped_row), 14)
+                self.assertIn("already exists", skipped_row[1])
+                self.assertEqual(skipped_row[5], "Pho Bo")
+                self.assertEqual(skipped_row[6], "Dinner")
+                self.assertEqual(skipped_row[13], "")
                 self.assertTrue(
                     any("MISSING_FILE_ID_123" in w for w in summary.warnings)
                 )
@@ -414,13 +430,18 @@ class DbAndCliTests(unittest.TestCase):
                 )
 
                 self.assertEqual(summary.added, [])
+                self.assertEqual(summary.photos_added, [])
                 self.assertEqual(summary.photos_updated, ["Bánh Flan Cà Phê"])
                 self.assertEqual(summary.skipped, [])
                 self.assertEqual(summary.errors, [])
                 self.assertEqual(workspace.deleted_rows, [2])
                 self.assertEqual(
-                    workspace.appended[ADDED_TAB][0][4],
+                    workspace.appended[ADDED_TAB][0][2],
                     "Photo-only Update",
+                )
+                self.assertEqual(
+                    workspace.appended[ADDED_TAB][0][9],
+                    "https://drive.google.com/open?id=PHOTO_ID_1234567890",
                 )
                 first_photo = images_root / "banh-flan-ca-phe" / "1.webp"
                 self.assertTrue(first_photo.exists())
@@ -565,6 +586,7 @@ class DbAndCliTests(unittest.TestCase):
                 written,
                 [
                     "added=1",
+                    "photos_added=0",
                     "photos_updated=0",
                     "skipped=0",
                     "warnings=0",
@@ -578,6 +600,7 @@ class DbAndCliTests(unittest.TestCase):
             _write_github_outputs(
                 IntakeSummary(
                     added=["A", "B"],
+                    photos_added=["A"],
                     photos_updated=["C"],
                     skipped=[("D", "dup")],
                     warnings=["w1"],
@@ -589,6 +612,7 @@ class DbAndCliTests(unittest.TestCase):
                 gh_output.read_text(encoding="utf-8").splitlines(),
                 [
                     "added=2",
+                    "photos_added=1",
                     "photos_updated=1",
                     "skipped=1",
                     "warnings=1",
@@ -640,6 +664,7 @@ class DbAndCliTests(unittest.TestCase):
                 )
 
             self.assertEqual(summary.added, [])
+            self.assertEqual(summary.photos_added, [])
             self.assertEqual(summary.photos_updated, [])
             self.assertEqual(len(summary.skipped), 2)
             self.assertEqual(len(workspace.appended[SKIPPED_TAB]), 1)
@@ -844,6 +869,70 @@ class DbAndCliTests(unittest.TestCase):
         delete_reqs = spreadsheets.batchUpdate.call_args.kwargs["body"]["requests"]
         start_indices = [r["deleteDimension"]["range"]["startIndex"] for r in delete_reqs]
         self.assertEqual(start_indices, [4, 1])  # row 5 then row 2; header row 1 skipped
+
+    def test_new_recipe_with_photo_tracks_photos_added(self) -> None:
+        from PIL import Image
+
+        buf = io.BytesIO()
+        Image.new("RGB", (300, 200), color=(120, 180, 90)).save(buf, format="JPEG")
+        valid_jpeg = buf.getvalue()
+
+        rows = [
+            SheetRow(
+                row_number=2,
+                values={
+                    "Timestamp": "t-new-photo",
+                    "Email Address": "cook@example.com",
+                    "New or Update": "New",
+                    "Recipe Name": "Bún Bò Huế",
+                    "Recipe Type": "Dinner",
+                    "Recipe Tags": "Vietnamese",
+                    "Photo(s)": "https://drive.google.com/open?id=NEW_PHOTO_123456789",
+                    "Ingredients - Meat": "beef shank",
+                    "Ingredients - Veggie": "",
+                    "Ingredients - Fruit": "",
+                    "Ingredients - Other": "",
+                    "Instructions": "Simmer.",
+                },
+            )
+        ]
+
+        # Dry run counts photos_added without writing files
+        dry_conn = _create_test_db()
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                summary = run_intake(
+                    workspace=FakeWorkspace(rows, files={"NEW_PHOTO_123456789": valid_jpeg}),
+                    db_conn=dry_conn,
+                    images_root=Path(tmp) / "images",
+                    trusted_emails={"cook@example.com"},
+                    dry_run=True,
+                )
+                self.assertEqual(summary.added, ["Bún Bò Huế"])
+                self.assertEqual(summary.photos_added, ["Bún Bò Huế"])
+                self.assertEqual(summary.photos_updated, [])
+                self.assertFalse((Path(tmp) / "images" / "bun-bo-hue" / "1.webp").exists())
+        finally:
+            dry_conn.close()
+
+        # Live run saves photo and counts photos_added
+        live_conn = _create_test_db()
+        try:
+            with tempfile.TemporaryDirectory() as tmp:
+                images_root = Path(tmp) / "images"
+                summary = run_intake(
+                    workspace=FakeWorkspace(rows, files={"NEW_PHOTO_123456789": valid_jpeg}),
+                    db_conn=live_conn,
+                    images_root=images_root,
+                    trusted_emails={"cook@example.com"},
+                    dry_run=False,
+                )
+                self.assertEqual(summary.added, ["Bún Bò Huế"])
+                self.assertEqual(summary.photos_added, ["Bún Bò Huế"])
+                self.assertEqual(summary.photos_updated, [])
+                self.assertTrue((images_root / "bun-bo-hue" / "1.webp").exists())
+        finally:
+            live_conn.close()
 
 
 if __name__ == "__main__":
