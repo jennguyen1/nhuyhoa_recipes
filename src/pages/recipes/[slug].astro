@@ -102,6 +102,20 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
           >
             <polyline points="20 6 9 17 4 12" />
           </svg>
+          <svg
+            class="js-share-error"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+            hidden
+          >
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
         </button>
 
         {
@@ -126,7 +140,7 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
           Cook Mode
         </button>
 
-        <span id="share-status" class="wake-lock-status" aria-live="polite"></span>
+        <span id="share-status" class="sr-only" aria-live="polite"></span>
         <span id="wake-lock-status" class="wake-lock-status" aria-live="polite"></span>
       </div>
     </header>
@@ -217,6 +231,7 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
     const shareStatus = document.getElementById('share-status');
     const shareIcon = shareBtn?.querySelector<SVGElement>('.js-share-icon');
     const shareCheck = shareBtn?.querySelector<SVGElement>('.js-share-check');
+    const shareError = shareBtn?.querySelector<SVGElement>('.js-share-error');
     const photoBiteBtn = document.getElementById('photo-bite-btn');
     const photoBiteSymbol = photoBiteBtn?.querySelector<HTMLElement>('.photo-bite-symbol');
     const photoBiteExpanded = photoBiteBtn?.querySelector<HTMLElement>('.photo-bite-expanded');
@@ -268,15 +283,27 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
 
     let shareResetTimer: number | undefined;
 
-    function showShareFeedback(message: string, showCheck: boolean) {
-      if (shareStatus) shareStatus.textContent = message;
-      if (shareIcon) shareIcon.toggleAttribute('hidden', showCheck);
-      if (shareCheck) shareCheck.toggleAttribute('hidden', !showCheck);
+    function showShareFeedback(state: 'success' | 'error') {
+      const isSuccess = state === 'success';
+      const label = isSuccess ? 'Link copied' : 'Could not copy link';
+      if (shareStatus) shareStatus.textContent = label;
+      if (shareBtn) {
+        shareBtn.setAttribute('aria-label', label);
+        shareBtn.setAttribute('title', label);
+      }
+      if (shareIcon) shareIcon.setAttribute('hidden', '');
+      if (shareCheck) shareCheck.toggleAttribute('hidden', !isSuccess);
+      if (shareError) shareError.toggleAttribute('hidden', isSuccess);
       if (shareResetTimer !== undefined) window.clearTimeout(shareResetTimer);
       shareResetTimer = window.setTimeout(() => {
         if (shareStatus) shareStatus.textContent = '';
+        if (shareBtn) {
+          shareBtn.setAttribute('aria-label', 'Share recipe');
+          shareBtn.setAttribute('title', 'Share recipe');
+        }
         if (shareIcon) shareIcon.removeAttribute('hidden');
         if (shareCheck) shareCheck.setAttribute('hidden', '');
+        if (shareError) shareError.setAttribute('hidden', '');
       }, 2000);
     }
 
@@ -319,7 +346,7 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
       }
 
       const copied = await copyRecipeUrl(url);
-      showShareFeedback(copied ? 'Link copied!' : 'Could not copy link.', copied);
+      showShareFeedback(copied ? 'success' : 'error');
     });
 
     cookBtn?.addEventListener('click', async () => {
