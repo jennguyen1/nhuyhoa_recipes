@@ -9,7 +9,7 @@ Static family recipe site built with [Astro](https://astro.build/) and deployed 
 ## What's on the Site
 
 - **Home (`/`):** Browse all recipes, search by name or ingredient (supports accents, quoted phrases, and plurals), and filter by meal type or tag (shareable via `/?tag=<tag>`).
-- **Recipe pages (`/recipes/[slug]`):** View photos, ingredients, step-by-step instructions, a YouTube link when available, save as a favorite, add to your grocery list, or turn on Cook Mode to keep the screen awake.
+- **Recipe pages (`/recipes/[slug]`):** View photos, ingredients (with an optional `0`–`10×` scale multiplier when amounts are provided using `ingredient | amount unit` in the form), step-by-step instructions, a YouTube link when available, save as a favorite, add to your grocery list, or turn on Cook Mode to keep the screen awake.
 - **Grocery list (`/groceries`):** Combines ingredients from your saved recipes in your browser, lets you check items off, and copies a clean flat list for pasting into Apple Notes.
 - **Bonus pages (`/hungry` & `/404`):** A fun showcase page.
 
