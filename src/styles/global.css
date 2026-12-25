@@ -834,7 +834,13 @@ main {
     opacity: 1;
   }
 
-  .gallery-nav-btn:hover {
+  .gallery-main:hover .gallery-nav-btn:disabled,
+  .gallery-nav-btn:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+
+  .gallery-nav-btn:hover:not(:disabled) {
     background: rgba(34, 41, 34, 0.9);
   }
 }
