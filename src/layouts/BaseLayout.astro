@@ -6,7 +6,7 @@ import { getAllRecipes } from '../lib/recipes';
 interface Props {
   title?: string;
   description?: string;
-  activeNav?: 'recipes' | 'tags' | 'groceries' | 'none';
+  activeNav?: 'recipes' | 'groceries' | 'none';
 }
 
 const {
@@ -77,12 +77,6 @@ const serializedValidSlugs = JSON.stringify(validRecipeSlugs).replace(/</g, '\\u
             class:list={['nav-link', { active: activeNav === 'recipes' }]}
           >
             Recipes
-          </a>
-          <a
-            href={withBase('/tags')}
-            class:list={['nav-link', { active: activeNav === 'tags' }]}
-          >
-            Tags
           </a>
           <a
             href={withBase('/groceries')}

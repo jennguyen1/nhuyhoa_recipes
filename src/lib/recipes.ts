@@ -189,21 +189,6 @@ function compareTagCounts(a: TagCount, b: TagCount): number {
   return b.count - a.count || a.tag.localeCompare(b.tag);
 }
 
-export async function getAllTags(): Promise<TagCount[]> {
-  const recipes = await getAllRecipes();
-  const counts = new Map<string, number>();
-
-  for (const recipe of recipes) {
-    for (const tag of recipe.tags) {
-      counts.set(tag, (counts.get(tag) ?? 0) + 1);
-    }
-  }
-
-  return Array.from(counts.entries())
-    .map(([tag, count]) => ({ tag, count }))
-    .sort(compareTagCounts);
-}
-
 /**
  * Splits tags into `meal_type` tags and remaining tags, both sorted by frequency.
  */

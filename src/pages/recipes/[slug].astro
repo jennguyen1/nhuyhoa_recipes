@@ -40,7 +40,7 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
       <div class="card-tags">
         {
           recipe.tags.map((tag) => (
-            <a href={withBase(`/tags/${tag}`)} class="tag-pill">
+            <a href={withBase(`/?tag=${encodeURIComponent(tag)}`)} class="tag-pill">
               #{tag}
             </a>
           ))

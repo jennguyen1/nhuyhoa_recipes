@@ -518,23 +518,6 @@ main {
   gap: 0.45rem;
 }
 
-.tag-pill-lg {
-  padding: 0.5rem 1rem;
-  font-size: 0.95rem;
-}
-
-.tag-archive-section + .tag-archive-section {
-  margin-top: 1.5rem;
-  padding-top: 1.25rem;
-  border-top: 1px dashed var(--border);
-}
-
-.tag-archive-heading {
-  font-size: 1rem;
-  margin-bottom: 0.75rem;
-  color: var(--text-muted);
-}
-
 /* Recipe Grid & Cards */
 .recipe-grid {
   display: grid;

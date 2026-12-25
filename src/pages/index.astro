@@ -154,12 +154,22 @@ const { mealTags, otherTags } = await getGroupedTags();
       }
     }
 
+    function syncTagUrl() {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('tag');
+      for (const tag of activeTags) {
+        url.searchParams.append('tag', tag);
+      }
+      window.history.replaceState(null, '', url);
+    }
+
     function resetAllFilters() {
       if (searchInput) searchInput.value = '';
       activeTags.clear();
       for (const btn of filterButtons) {
         btn.setAttribute('aria-pressed', 'false');
       }
+      syncTagUrl();
       applyFilters();
     }
 
@@ -176,11 +186,30 @@ const { mealTags, otherTags } = await getGroupedTags();
           activeTags.add(tag);
           btn.setAttribute('aria-pressed', 'true');
         }
+        syncTagUrl();
         applyFilters();
       });
     }
 
     clearBtn?.addEventListener('click', resetAllFilters);
     emptyClearBtn?.addEventListener('click', resetAllFilters);
+
+    const initialTags = new URLSearchParams(window.location.search).getAll('tag');
+    if (initialTags.length > 0) {
+      const initialSet = new Set(initialTags);
+      for (const btn of filterButtons) {
+        const tag = btn.dataset.tag;
+        if (tag && initialSet.has(tag)) {
+          activeTags.add(tag);
+          btn.setAttribute('aria-pressed', 'true');
+        }
+      }
+      if (activeTags.size > 0) {
+        applyFilters();
+      }
+      if (activeTags.size !== initialSet.size || initialTags.length !== initialSet.size) {
+        syncTagUrl();
+      }
+    }
   </script>
 </BaseLayout>
