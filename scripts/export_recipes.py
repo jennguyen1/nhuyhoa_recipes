@@ -37,7 +37,7 @@ def fetch_recipes(conn: DBConnection) -> list[dict[str, Any]]:
         "SELECT recipe, tag FROM tags ORDER BY recipe, tag"
     ).fetchall()
     ingredient_rows = conn.execute(
-        "SELECT recipe, i_type, ingredients FROM ingredients ORDER BY recipe, i_type, ingredients"
+        "SELECT recipe, i_type, ingredients, amount, unit FROM ingredients ORDER BY recipe, i_type, ingredients"
     ).fetchall()
     instruction_rows = conn.execute(
         "SELECT recipe, idx, instructions FROM instructions ORDER BY recipe, idx"
@@ -81,10 +81,14 @@ def fetch_recipes(conn: DBConnection) -> list[dict[str, Any]]:
         if name in recipes_by_name and tag:
             recipes_by_name[name]["tags"].append(tag)
 
+    ingredient_details_by_name: dict[str, dict[str, list[dict[str, str]]]] = {}
+    has_any_amount_or_unit: set[str] = set()
     for row in ingredient_rows:
         name = _clean_text(row[0] if len(row) > 0 else "")
         raw_type = _clean_text(row[1] if len(row) > 1 else "").lower()
         item = _clean_text(row[2] if len(row) > 2 else "")
+        amount = _clean_text(row[3] if len(row) > 3 else "")
+        unit = _clean_text(row[4] if len(row) > 4 else "")
         if name not in recipes_by_name or not item:
             continue
         if raw_type in INGREDIENT_CATEGORIES:
@@ -97,6 +101,20 @@ def fetch_recipes(conn: DBConnection) -> list[dict[str, Any]]:
             )
             category = "other"
         recipes_by_name[name]["ingredients"][category].append(item)
+        detail: dict[str, str] = {"item": item}
+        if amount:
+            detail["amount"] = amount
+            has_any_amount_or_unit.add(name)
+        if unit:
+            detail["unit"] = unit
+            has_any_amount_or_unit.add(name)
+        details_bucket = ingredient_details_by_name.setdefault(
+            name, {cat: [] for cat in INGREDIENT_CATEGORIES}
+        )
+        details_bucket[category].append(detail)
+
+    for name in has_any_amount_or_unit:
+        recipes_by_name[name]["ingredient_details"] = ingredient_details_by_name[name]
 
     instructions_by_name: dict[str, list[tuple[tuple[int, int], str]]] = {}
     for pos, row in enumerate(instruction_rows):

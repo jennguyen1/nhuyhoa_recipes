@@ -22,6 +22,9 @@ const youtubeUrl = getYouTubeUrl(recipe.youtube);
 const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
   ({ key }) => recipe.ingredients[key].length > 0
 );
+const hasScalableIngredients = nonEmptyCategories.some(({ key }) =>
+  (recipe.ingredient_details?.[key] ?? []).some((entry) => Boolean(entry.amount?.trim()))
+);
 ---
 
 <BaseLayout
@@ -230,23 +233,65 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
 
     <div class="recipe-layout">
       <section class="panel" aria-label="Ingredients">
-        <h2>Ingredients</h2>
+        <div class="ingredients-header">
+          <h2>Ingredients</h2>
+          {hasScalableIngredients && (
+            <label class="scale-control">
+              <span>Scale</span>
+              <input
+                id="ingredient-scale-input"
+                type="number"
+                min="0"
+                max="10"
+                step="0.25"
+                value="1"
+                inputmode="decimal"
+                aria-label="Ingredient scale multiplier (0 to 10)"
+              />
+              <span aria-hidden="true">×</span>
+            </label>
+          )}
+        </div>
         {
-          nonEmptyCategories.map(({ key, label }) => (
-            <div class="category-block">
-              <div class="category-heading">{label}</div>
-              <ul class="check-list">
-                {recipe.ingredients[key].map((item) => (
-                  <li>
-                    <label class="check-item js-check-label">
-                      <input type="checkbox" class="js-check-box" />
-                      <span class="check-text">{item}</span>
-                    </label>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))
+          nonEmptyCategories.map(({ key, label }) => {
+            const details =
+              recipe.ingredient_details?.[key] ??
+              recipe.ingredients[key].map((item) => ({ item }));
+            return (
+              <div class="category-block">
+                <div class="category-heading">{label}</div>
+                <ul class="check-list">
+                  {details.map((entry) => {
+                    const amount = entry.amount?.trim() ?? '';
+                    const unit = entry.unit?.trim() ?? '';
+                    const qtyText = [amount, unit].filter(Boolean).join(' ');
+                    return (
+                      <li>
+                        <label class="check-item js-check-label">
+                          <input type="checkbox" class="js-check-box" />
+                          <span class="check-text">
+                            {entry.item}
+                            {qtyText && (
+                              <>
+                                {' — '}
+                                <span
+                                  class="js-ingredient-qty"
+                                  data-amount={amount}
+                                  data-unit={unit}
+                                >
+                                  {qtyText}
+                                </span>
+                              </>
+                            )}
+                          </span>
+                        </label>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            );
+          })
         }
       </section>
 
@@ -533,5 +578,56 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
         box.closest('.js-check-label')?.classList.toggle('is-checked', box.checked);
       });
     });
+
+    const scaleInput = document.getElementById('ingredient-scale-input') as HTMLInputElement | null;
+    const qtyEls = Array.from(document.querySelectorAll<HTMLElement>('.js-ingredient-qty'));
+
+    function formatScaledNumber(value: number): string {
+      return String(Number(value.toFixed(2)));
+    }
+
+    function scaleAmountString(rawAmount: string, factor: number): string {
+      const trimmed = rawAmount.trim();
+      if (!trimmed) return '';
+
+      const rangeMatch = /^(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)$/.exec(trimmed);
+      if (rangeMatch) {
+        const min = Number(rangeMatch[1]) * factor;
+        const max = Number(rangeMatch[2]) * factor;
+        return `${formatScaledNumber(min)}-${formatScaledNumber(max)}`;
+      }
+
+      if (/^\d+(?:\.\d+)?$/.test(trimmed)) {
+        return formatScaledNumber(Number(trimmed) * factor);
+      }
+
+      return trimmed;
+    }
+
+    function applyIngredientScale(rawFactor: number) {
+      const factor = Math.min(10, Math.max(0, rawFactor));
+      for (const el of qtyEls) {
+        const rawAmount = el.dataset.amount ?? '';
+        const unit = el.dataset.unit ?? '';
+        const scaledAmount = rawAmount ? scaleAmountString(rawAmount, factor) : '';
+        el.textContent = [scaledAmount, unit].filter(Boolean).join(' ');
+      }
+    }
+
+    if (scaleInput) {
+      scaleInput.addEventListener('input', () => {
+        if (scaleInput.value.trim() === '') return;
+        const parsed = Number(scaleInput.value);
+        if (!Number.isFinite(parsed)) return;
+        applyIngredientScale(parsed);
+      });
+
+      scaleInput.addEventListener('change', () => {
+        const parsed = Number(scaleInput.value);
+        const clamped = Number.isFinite(parsed) ? Math.min(10, Math.max(0, parsed)) : 1;
+        scaleInput.value = String(clamped);
+        applyIngredientScale(clamped);
+      });
+    }
   </script>
 </BaseLayout>

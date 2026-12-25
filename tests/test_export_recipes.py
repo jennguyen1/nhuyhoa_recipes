@@ -18,7 +18,7 @@ def _make_db() -> sqlite3.Connection:
     conn.execute("CREATE TABLE recipes (recipe TEXT, meal_type TEXT, youtube TEXT)")
     conn.execute("CREATE TABLE tags (recipe TEXT, tag TEXT)")
     conn.execute(
-        "CREATE TABLE ingredients (recipe TEXT, i_type TEXT, ingredients TEXT)"
+        "CREATE TABLE ingredients (recipe TEXT, i_type TEXT, ingredients TEXT, amount TEXT, unit TEXT)"
     )
     conn.execute(
         "CREATE TABLE instructions (recipe TEXT, idx INTEGER, instructions TEXT)"
@@ -47,13 +47,13 @@ class ExportRecipesTests(unittest.TestCase):
                 ],
             )
             conn.executemany(
-                "INSERT INTO ingredients VALUES (?, ?, ?)",
+                "INSERT INTO ingredients VALUES (?, ?, ?, ?, ?)",
                 [
-                    ("Phở Bò (Beef)", "meat", "1 lb beef brisket"),
-                    ("Phở Bò (Beef)", "veggie", "1 onion"),
-                    ("Phở Bò (Beef)", "other", "fish sauce"),
-                    ("Phở Bò (Beef)", "spice", "star anise"),
-                    ("Green Salad", "fruit", "1 apple"),
+                    ("Phở Bò (Beef)", "meat", "1 lb beef brisket", "1", "lb"),
+                    ("Phở Bò (Beef)", "veggie", "1 onion", None, None),
+                    ("Phở Bò (Beef)", "other", "fish sauce", "1.5", "tbsp"),
+                    ("Phở Bò (Beef)", "spice", "star anise", "1-2", "pods"),
+                    ("Green Salad", "fruit", "1 apple", None, None),
                 ],
             )
             conn.executemany(
@@ -78,6 +78,7 @@ class ExportRecipesTests(unittest.TestCase):
         self.assertEqual(salad["tags"], ["quick"])
         self.assertEqual(salad["instructions"], ["Toss everything together."])
         self.assertEqual(salad["images"], [])
+        self.assertNotIn("ingredient_details", salad)
 
         self.assertEqual(pho["slug"], "pho-bo")
         self.assertEqual(pho["youtube"], "qelKNMHsHPQ")
@@ -85,6 +86,13 @@ class ExportRecipesTests(unittest.TestCase):
         self.assertEqual(pho["ingredients"]["meat"], ["1 lb beef brisket"])
         self.assertEqual(pho["ingredients"]["veggie"], ["1 onion"])
         self.assertEqual(pho["ingredients"]["other"], ["fish sauce", "star anise"])
+        self.assertEqual(
+            pho["ingredient_details"]["other"],
+            [
+                {"item": "fish sauce", "amount": "1.5", "unit": "tbsp"},
+                {"item": "star anise", "amount": "1-2", "unit": "pods"},
+            ],
+        )
         self.assertEqual(
             pho["instructions"],
             ["Char ginger and onion.", "Simmer broth."],

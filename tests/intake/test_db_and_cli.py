@@ -43,7 +43,7 @@ def _create_test_db() -> sqlite3.Connection:
     )
     conn.execute("CREATE TABLE tags (recipe TEXT NOT NULL, tag TEXT NOT NULL)")
     conn.execute(
-        "CREATE TABLE ingredients (recipe TEXT NOT NULL, i_type TEXT NOT NULL, ingredients TEXT NOT NULL)"
+        "CREATE TABLE ingredients (recipe TEXT NOT NULL, i_type TEXT NOT NULL, ingredients TEXT NOT NULL, amount TEXT, unit TEXT)"
     )
     conn.execute(
         "CREATE TABLE instructions (recipe TEXT NOT NULL, idx INTEGER NOT NULL, instructions TEXT NOT NULL)"
@@ -304,7 +304,7 @@ class DbAndCliTests(unittest.TestCase):
                 "CREATE TABLE tags (recipe VARCHAR NOT NULL, tag VARCHAR NOT NULL)"
             )
             conn.execute(
-                "CREATE TABLE ingredients (recipe VARCHAR NOT NULL, i_type VARCHAR NOT NULL, ingredients VARCHAR NOT NULL)"
+                "CREATE TABLE ingredients (recipe VARCHAR NOT NULL, i_type VARCHAR NOT NULL, ingredients VARCHAR NOT NULL, amount VARCHAR, unit VARCHAR)"
             )
             conn.execute(
                 "CREATE TABLE instructions (recipe VARCHAR NOT NULL, idx INTEGER NOT NULL, instructions VARCHAR NOT NULL)"

@@ -39,6 +39,7 @@ class ParsedRecipe:
     instructions: tuple[str, ...]
     photo_file_ids: tuple[str, ...]
     invalid_photo_refs: tuple[str, ...] = ()
+    ingredient_details: tuple[tuple[str, str, str | None, str | None], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -117,6 +118,26 @@ def _parse_lines(raw: object, prefix_re: re.Pattern[str]) -> tuple[str, ...]:
 def parse_ingredient_lines(raw: object) -> tuple[str, ...]:
     """Split newline-delimited ingredients, strip pasted bullets, and drop blanks."""
     return _parse_lines(raw, _INGREDIENT_PREFIX_RE)
+
+
+def parse_ingredient_entry(raw_line: str) -> tuple[str, str | None, str | None]:
+    """Parse `ingredient | amount unit` into `(item, amount, unit)`.
+
+    When no `|` separator is present, returns `(raw_line, None, None)`.
+    """
+    if "|" not in raw_line:
+        return raw_line.strip(), None, None
+
+    item_part, rhs_part = raw_line.split("|", 1)
+    item = item_part.strip()
+    rhs = rhs_part.strip()
+    if not rhs:
+        return item, None, None
+
+    parts = rhs.split(None, 1)
+    amount = parts[0].strip() or None
+    unit = parts[1].strip() if len(parts) > 1 and parts[1].strip() else None
+    return item, amount, unit
 
 
 def parse_instruction_lines(raw: object) -> tuple[str, ...]:
@@ -273,9 +294,13 @@ def validate_and_parse_row(
         )
 
     ingredients: list[tuple[str, str]] = []
+    ingredient_details: list[tuple[str, str, str | None, str | None]] = []
     for col_name, i_type in INGREDIENT_COLUMNS:
-        for item in parse_ingredient_lines(row.get(col_name)):
-            ingredients.append((i_type, item))
+        for raw_item in parse_ingredient_lines(row.get(col_name)):
+            item, amount, unit = parse_ingredient_entry(raw_item)
+            if item:
+                ingredients.append((i_type, item))
+                ingredient_details.append((i_type, item, amount, unit))
 
     instructions = parse_instruction_lines(row.get("Instructions"))
     if not ingredients and not instructions:
@@ -296,6 +321,7 @@ def validate_and_parse_row(
             youtube="",
             tags=parse_tags(row.get("Recipe Tags")),
             ingredients=tuple(ingredients),
+            ingredient_details=tuple(ingredient_details),
             instructions=instructions,
             photo_file_ids=photo_ids,
             invalid_photo_refs=invalid_photo_refs,

@@ -5,6 +5,7 @@ import unittest
 from scripts.intake.parser import (
     load_trusted_emails,
     parse_drive_file_ids,
+    parse_ingredient_entry,
     parse_ingredient_lines,
     parse_instruction_lines,
     parse_tags,
@@ -51,6 +52,24 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(
             parse_instruction_lines("1. Boil water\n\n2) Add noodles\n- Serve hot"),
             ("Boil water", "Add noodles", "Serve hot"),
+        )
+
+    def test_parse_ingredient_entry_pipe_separator(self) -> None:
+        self.assertEqual(
+            parse_ingredient_entry("garlic | 1-2 cloves"),
+            ("garlic", "1-2", "cloves"),
+        )
+        self.assertEqual(
+            parse_ingredient_entry("fish sauce | 1.5 tbsp"),
+            ("fish sauce", "1.5", "tbsp"),
+        )
+        self.assertEqual(
+            parse_ingredient_entry("chicken drumsticks | 2"),
+            ("chicken drumsticks", "2", None),
+        )
+        self.assertEqual(
+            parse_ingredient_entry("cilantro (to taste)"),
+            ("cilantro (to taste)", None, None),
         )
 
     def test_parse_drive_file_ids(self) -> None:
