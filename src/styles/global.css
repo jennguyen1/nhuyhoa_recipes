@@ -834,10 +834,13 @@ main {
     opacity: 1;
   }
 
-  .gallery-main:hover .gallery-nav-btn:disabled,
   .gallery-nav-btn:disabled {
-    opacity: 0.35;
     cursor: default;
+  }
+
+  .gallery-main:hover .gallery-nav-btn:disabled,
+  .gallery-nav-btn:disabled:focus-visible {
+    opacity: 0.35;
   }
 
   .gallery-nav-btn:hover:not(:disabled) {
