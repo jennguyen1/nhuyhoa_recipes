@@ -401,7 +401,14 @@ main {
   transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 
-.tag-pill:hover,
+@media (hover: hover) and (pointer: fine) {
+  .tag-pill:hover {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+}
+
 .tag-pill.active,
 .tag-pill[aria-pressed='true'] {
   background: var(--accent);
