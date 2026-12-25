@@ -11,7 +11,7 @@ from .slugify import slugify_recipe_title
 TABLE_INSERT_SQL: dict[str, str] = {
     "recipes": "INSERT INTO recipes (recipe, meal_type, youtube) VALUES (?, ?, ?)",
     "tags": "INSERT INTO tags (recipe, tag) VALUES (?, ?)",
-    "ingredients": "INSERT INTO ingredients (recipe, i_type, ingredients) VALUES (?, ?, ?)",
+    "ingredients": "INSERT INTO ingredients (recipe, i_type, ingredients, amount, unit) VALUES (?, ?, ?, ?, ?)",
     "instructions": "INSERT INTO instructions (recipe, idx, instructions) VALUES (?, ?, ?)",
 }
 
@@ -70,11 +70,18 @@ def insert_recipe_atomic(conn: DBConnection, recipe: ParsedRecipe) -> None:
         )
         for tag in recipe.tags:
             conn.execute(TABLE_INSERT_SQL["tags"], [recipe.recipe, tag])
-        for i_type, item in recipe.ingredients:
-            conn.execute(
-                TABLE_INSERT_SQL["ingredients"],
-                [recipe.recipe, i_type, item],
-            )
+        if recipe.ingredient_details:
+            for i_type, item, amount, unit in recipe.ingredient_details:
+                conn.execute(
+                    TABLE_INSERT_SQL["ingredients"],
+                    [recipe.recipe, i_type, item, amount, unit],
+                )
+        else:
+            for i_type, item in recipe.ingredients:
+                conn.execute(
+                    TABLE_INSERT_SQL["ingredients"],
+                    [recipe.recipe, i_type, item, None, None],
+                )
         for idx, step in enumerate(recipe.instructions, start=1):
             conn.execute(
                 TABLE_INSERT_SQL["instructions"],
