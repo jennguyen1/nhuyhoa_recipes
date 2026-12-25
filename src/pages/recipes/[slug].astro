@@ -486,7 +486,7 @@ const hasScalableIngredients = nonEmptyCategories.some(({ key }) =>
       if (photoBiteSymbol) photoBiteSymbol.toggleAttribute('hidden', open);
       if (photoBiteExpanded) photoBiteExpanded.toggleAttribute('hidden', !open);
       if (omnomEgg) {
-        if (open && Math.random() < 0.1) {
+        if (open && Math.random() < 0.25) {
           omnomEgg.removeAttribute('hidden');
           omnomEgg.classList.remove('is-active');
           void omnomEgg.offsetWidth;
