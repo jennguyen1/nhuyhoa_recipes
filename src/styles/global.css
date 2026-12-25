@@ -519,6 +519,12 @@ main {
   flex-wrap: wrap;
 }
 
+#clear-filters[hidden] {
+  display: inline-flex;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 .filter-pills {
   display: flex;
   flex-wrap: wrap;
