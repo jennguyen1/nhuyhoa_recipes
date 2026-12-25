@@ -51,7 +51,7 @@ const coverImage = recipe.images[0] ? withBase(recipe.images[0]) : null;
     <div class="card-tags">
       {
         recipe.tags.map((tag) => (
-          <a href={withBase(`/tags/${tag}`)} class="tag-pill">
+          <a href={withBase(`/?tag=${encodeURIComponent(tag)}`)} class="tag-pill">
             #{tag}
           </a>
         ))
