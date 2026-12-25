@@ -168,6 +168,7 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
                   type="button"
                   class="gallery-nav-btn gallery-nav-prev"
                   aria-label="Previous photo"
+                  disabled
                 >
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <polyline points="15 18 9 12 15 6" />
@@ -433,6 +434,13 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
 
     function syncGalleryUI(index: number) {
       activeIndex = index;
+      if (galleryPrevBtn) {
+        (galleryPrevBtn as HTMLButtonElement).disabled = activeIndex === 0;
+      }
+      if (galleryNextBtn) {
+        (galleryNextBtn as HTMLButtonElement).disabled =
+          activeIndex === thumbButtons.length - 1;
+      }
       thumbButtons.forEach((b, i) => b.classList.toggle('active', i === activeIndex));
       dotButtons.forEach((d, i) => {
         const isCurrent = i === activeIndex;
@@ -447,7 +455,8 @@ const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
 
     function showPhoto(index: number) {
       if (!galleryTrack || thumbButtons.length === 0) return;
-      const next = (index + thumbButtons.length) % thumbButtons.length;
+      const next = Math.max(0, Math.min(thumbButtons.length - 1, index));
+      if (next === activeIndex) return;
       galleryTrack.scrollTo({
         left: next * (galleryTrack.clientWidth || 1),
         behavior: 'smooth',
