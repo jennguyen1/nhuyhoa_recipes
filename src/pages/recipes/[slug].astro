@@ -6,17 +6,26 @@ import type { Recipe } from '../../types/recipe';
 
 export async function getStaticPaths() {
   const recipes = await getAllRecipes();
+  const withPhotos = recipes.filter((r) => r.images.length > 0);
+  const biteTargetSlug =
+    withPhotos.length > 0
+      ? withPhotos[Math.floor(Math.random() * withPhotos.length)].slug
+      : null;
+  if (biteTargetSlug) {
+    console.log(`[build] snack pick: ${biteTargetSlug}`);
+  }
   return recipes.map((recipe) => ({
     params: { slug: recipe.slug },
-    props: { recipe },
+    props: { recipe, isBiteTarget: recipe.slug === biteTargetSlug },
   }));
 }
 
 interface Props {
   recipe: Recipe;
+  isBiteTarget: boolean;
 }
 
-const { recipe } = Astro.props;
+const { recipe, isBiteTarget } = Astro.props;
 const images = recipe.images.map((src) => withBase(src));
 const youtubeUrl = getYouTubeUrl(recipe.youtube);
 const nonEmptyCategories = INGREDIENT_CATEGORIES.filter(
@@ -212,6 +221,19 @@ const hasScalableIngredients = nonEmptyCategories.some(({ key }) =>
                 <span class="photo-bite-close" aria-hidden="true">&times;</span>
               </span>
             </button>
+            {isBiteTarget && (
+              <div id="omnom-egg" class="omnom-egg" hidden aria-hidden="true">
+                <img
+                  src={withBase('/images/omnom.webp')}
+                  alt=""
+                  class="omnom-egg-img"
+                  width="240"
+                  height="311"
+                  loading="lazy"
+                />
+                <span class="omnom-egg-text">om nom nom</span>
+              </div>
+            )}
           </div>
 
           {images.length > 1 && (
@@ -325,6 +347,7 @@ const hasScalableIngredients = nonEmptyCategories.some(({ key }) =>
     const photoBiteBtn = document.getElementById('photo-bite-btn');
     const photoBiteSymbol = photoBiteBtn?.querySelector<HTMLElement>('.photo-bite-symbol');
     const photoBiteExpanded = photoBiteBtn?.querySelector<HTMLElement>('.photo-bite-expanded');
+    const omnomEgg = document.getElementById('omnom-egg');
     const galleryTrack = document.getElementById('gallery-track');
     const galleryPrevBtn = document.getElementById('gallery-prev-btn');
     const galleryNextBtn = document.getElementById('gallery-next-btn');
@@ -473,6 +496,17 @@ const hasScalableIngredients = nonEmptyCategories.some(({ key }) =>
       );
       if (photoBiteSymbol) photoBiteSymbol.toggleAttribute('hidden', open);
       if (photoBiteExpanded) photoBiteExpanded.toggleAttribute('hidden', !open);
+      if (omnomEgg) {
+        if (open) {
+          omnomEgg.removeAttribute('hidden');
+          omnomEgg.classList.remove('is-active');
+          void omnomEgg.offsetWidth;
+          omnomEgg.classList.add('is-active');
+        } else {
+          omnomEgg.classList.remove('is-active');
+          omnomEgg.setAttribute('hidden', '');
+        }
+      }
     });
 
     let activeIndex = 0;
