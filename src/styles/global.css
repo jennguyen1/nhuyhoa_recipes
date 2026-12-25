@@ -725,6 +725,72 @@ main {
   border: 1px solid var(--border);
   background: var(--bg-subtle);
   max-height: 520px;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.gallery-counter {
+  position: absolute;
+  bottom: 0.7rem;
+  left: 0.7rem;
+  display: inline-flex;
+  align-items: center;
+  height: 2rem;
+  padding: 0 0.7rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(34, 41, 34, 0.78);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(6px);
+  pointer-events: none;
+}
+
+.gallery-nav-btn {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .gallery-nav-btn {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: rgba(34, 41, 34, 0.72);
+    color: #fff;
+    font-size: 1.35rem;
+    line-height: 1;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+    opacity: 0;
+    transition: opacity 0.15s ease, background-color 0.15s ease;
+  }
+
+  .gallery-nav-prev {
+    left: 0.7rem;
+  }
+
+  .gallery-nav-next {
+    right: 0.7rem;
+  }
+
+  .gallery-main:hover .gallery-nav-btn,
+  .gallery-main:focus-within .gallery-nav-btn {
+    opacity: 1;
+  }
+
+  .gallery-nav-btn:hover {
+    background: rgba(34, 41, 34, 0.9);
+  }
 }
 
 .photo-bite-btn {
