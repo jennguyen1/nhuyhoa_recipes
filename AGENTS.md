@@ -19,7 +19,7 @@ Instructions for AI coding agents
   - Run `git pull --ff-only` if the working tree is clean.
   - If on `main`, the working tree is dirty, or `git pull --ff-only` fails, stop and ask the user before proceeding.
   - Verify virtual environment/dependencies if running code (`.venv` for Python, `renv` for R; create if missing).
-  - Read `HANDOFF.md` (and any referenced `DECISIONS.md` entries) for context.
+  - Read `HANDOFF.md` (and any referenced `DECISIONS.md` entries) for context, and briefly show any carried-forward items (**Untested / Unverified**, **Active Assumptions / Open Questions / Blockers**, and **Next Steps**) in chat.
 - **End:**
   - Remove temporary files and check `git status --short --branch` (confirm work is committed or intentionally uncommitted).
   - Use `session-handoff` to update `HANDOFF.md` directly and `decision-log` to append any new decisions to `DECISIONS.md` (drafting `DECISIONS.md` entries in chat for approval unless explicitly asked to save).
