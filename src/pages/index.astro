@@ -104,9 +104,9 @@ const { mealTags, otherTags } = await getGroupedTags();
     </div>
 
     <div id="empty-search-state" class="empty-state" hidden>
-      <p>No recipes matched your current search and tag filters.</p>
+      <p id="empty-search-message">We have food at home, just not that exact combo.</p>
       <button id="empty-clear-btn" type="button" class="btn btn-soft">
-        Reset filters
+        Clear filters
       </button>
     </div>
   </section>
@@ -123,6 +123,27 @@ const { mealTags, otherTags } = await getGroupedTags();
     const clearBtn = document.getElementById('clear-filters');
     const emptyClearBtn = document.getElementById('empty-clear-btn');
     const emptyState = document.getElementById('empty-search-state');
+    const emptyMessageEl = document.getElementById('empty-search-message');
+
+    const EMPTY_MESSAGES: Array<{ text: string; weight: number }> = [
+      { text: 'We have food at home, just not that exact combo.', weight: 40 },
+      { text: "Zero matches. Okay, maybe we don't have that at home.", weight: 30 },
+      {
+        text: "We stared into the fridge for a full minute hoping it would appear—it didn't.",
+        weight: 20,
+      },
+      { text: 'No matches for that craving. Takeout? (Just kidding.)', weight: 10 },
+    ];
+
+    function pickEmptyMessage(): string {
+      const total = EMPTY_MESSAGES.reduce((sum, entry) => sum + entry.weight, 0);
+      let roll = Math.random() * total;
+      for (const entry of EMPTY_MESSAGES) {
+        roll -= entry.weight;
+        if (roll < 0) return entry.text;
+      }
+      return EMPTY_MESSAGES[0].text;
+    }
 
     const activeTags = new Set<string>();
 
@@ -150,7 +171,12 @@ const { mealTags, otherTags } = await getGroupedTags();
         clearBtn.hidden = !rawQuery.trim() && activeTags.size === 0;
       }
       if (emptyState) {
-        emptyState.hidden = visibleCount > 0;
+        const wasEmpty = !emptyState.hidden;
+        const isEmpty = visibleCount === 0;
+        if (isEmpty && !wasEmpty && emptyMessageEl) {
+          emptyMessageEl.textContent = pickEmptyMessage();
+        }
+        emptyState.hidden = !isEmpty;
       }
     }
 
