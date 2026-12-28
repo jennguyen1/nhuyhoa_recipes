@@ -13,6 +13,7 @@ Instructions for AI coding agents
   - Only install packages inside the project's virtual environment (`.venv` for Python, `renv` for R)—never system-wide or outside the project.
 
 ## Sessions
+- Run shell commands one per `run_command` call during session start and end (do not chain commands with `;`).
 - **Start** (before reading or editing code):
   - Check `git status --short --branch` and confirm you are not on `main`.
   - Run `git pull --ff-only` if the working tree is clean.
